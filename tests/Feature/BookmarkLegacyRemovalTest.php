@@ -21,7 +21,7 @@ uses(LazilyRefreshDatabase::class);
 */
 
 describe('removing legacy bookmarks', function () {
-    it('removes a legacy bookmark on a reply via the web toggle', function () {
+    it('removes a legacy bookmark on a reply', function () {
         $user = User::factory()->create();
         $user->refresh();
 
@@ -39,9 +39,11 @@ describe('removing legacy bookmarks', function () {
         ]);
         BookmarkService::add($user->profile_id, $reply->id);
 
-        $this->actingAs($user)
-            ->postJson('/i/bookmark', ['item' => $reply->id])
-            ->assertOk();
+        Passport::actingAs($user, ['write']);
+
+        $this->postJson("/api/v1/statuses/{$reply->id}/unbookmark")
+            ->assertOk()
+            ->assertJsonFragment(['bookmarked' => false]);
 
         expect(Bookmark::where('status_id', $reply->id)->where('profile_id', $user->profile_id)->exists())->toBeFalse();
         expect(BookmarkService::get($user->profile_id, $reply->id))->toBeFalse();
@@ -106,10 +108,6 @@ describe('removing legacy bookmarks', function () {
             'scope' => 'public',
             'visibility' => 'public',
         ]);
-
-        $this->actingAs($user)
-            ->postJson('/i/bookmark', ['item' => $reply->id])
-            ->assertNotFound();
 
         Passport::actingAs($user, ['write']);
 

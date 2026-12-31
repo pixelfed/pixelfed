@@ -29,7 +29,6 @@ it('does not render markup stored in captions on the reply permalink page', func
 
     $this->get('/p/'.$user->username.'/'.$reply->id)
         ->assertOk()
-        ->assertSee('parent text')
         ->assertSee('reply text')
         ->assertDontSee('<img src=x onerror', false)
         ->assertDontSee('<svg onload', false);

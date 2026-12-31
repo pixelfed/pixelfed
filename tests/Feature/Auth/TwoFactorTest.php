@@ -59,30 +59,22 @@ it('renders the 2fa challenge page for a pending login', function () {
         ->assertOk();
 });
 
-it('renders the 2fa setup page behind password confirmation', function () {
-    $user = User::factory()->create();
-    $user->refresh();
+it('sends the old 2fa settings pages to the new one', function (string $url) {
+    $this->get($url)->assertRedirect('/settings/security/two-factor');
+})->with(['/settings/security/2fa/setup', '/settings/security/2fa/recovery-codes']);
 
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get('/settings/security/2fa/setup')
-        ->assertOk();
-});
+it('requires the password to see 2fa recovery codes', function () {
+    $user = User::factory()->create([
+        '2fa_enabled' => true,
+        '2fa_secret' => 'TESTSECRETKEY123',
+        '2fa_backup_codes' => json_encode(['BACKUPCODEONE12345678901']),
+    ]);
+    actingAsApi($user);
 
-it('requires password confirmation to access 2fa setup', function () {
-    $user = User::factory()->create();
-    $user->refresh();
+    $this->postJson('/api/v1.2/settings/security/two-factor/recovery-codes')
+        ->assertJsonValidationErrors('password');
 
-    $this->actingAs($user)
-        ->get('/settings/security/2fa/setup')
-        ->assertRedirect(route('password.confirm'));
-});
-
-it('requires password confirmation to access 2fa recovery codes', function () {
-    $user = User::factory()->create();
-    $user->refresh();
-
-    $this->actingAs($user)
-        ->get('/settings/security/2fa/recovery-codes')
-        ->assertRedirect(route('password.confirm'));
+    $this->postJson('/api/v1.2/settings/security/two-factor/recovery-codes', ['password' => 'password'])
+        ->assertOk()
+        ->assertJsonPath('backup_codes', ['BACKUPCODEONE12345678901']);
 });

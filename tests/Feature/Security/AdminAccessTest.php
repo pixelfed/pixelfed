@@ -64,7 +64,7 @@ describe('web admin routes deny non-admin users', function () {
 
         $this->actingAs($user)
             ->withSession(['auth.password_confirmed_at' => time()])
-            ->get('/i/admin/instances')
+            ->get('/i/admin/servers')
             ->assertRedirect(config('app.url'));
     });
 
@@ -74,7 +74,7 @@ describe('web admin routes deny non-admin users', function () {
 
         $this->actingAs($user)
             ->withSession(['auth.password_confirmed_at' => time()])
-            ->get('/i/admin/curated-onboarding/home')
+            ->get('/i/admin/onboarding')
             ->assertRedirect(config('app.url'));
     });
 });
@@ -134,22 +134,18 @@ describe('API admin routes deny non-admin users', function () {
             ->assertForbidden();
     });
 
-    it('blocks non-admin from internal admin API', function () {
-        $user = User::factory()->create(['is_admin' => false]);
-        $user->refresh();
+    it('blocks non-admin from the admin overview', function () {
+        actingAsAdminApi(User::factory()->create(['is_admin' => false]));
 
-        $this->actingAs($user)
-            ->getJson('/i/admin/api/stats')
-            ->assertRedirect(config('app.url'));
+        $this->getJson('/api/v1.2/admin/overview')
+            ->assertForbidden();
     });
 
-    it('blocks non-admin from admin settings fetch', function () {
-        $user = User::factory()->create(['is_admin' => false]);
-        $user->refresh();
+    it('blocks non-admin from admin settings', function () {
+        actingAsAdminApi(User::factory()->create(['is_admin' => false]));
 
-        $this->actingAs($user)
-            ->getJson('/i/admin/api/settings/fetch')
-            ->assertRedirect(config('app.url'));
+        $this->getJson('/api/v1.2/admin/settings')
+            ->assertForbidden();
     });
 });
 

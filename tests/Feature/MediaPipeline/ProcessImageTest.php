@@ -9,8 +9,10 @@ use App\Jobs\MediaPipeline\ProcessImage;
 use App\Models\Media;
 use App\Models\User;
 use App\Services\Media\ImageProcessor;
+use App\Services\Media\ProcessedImage;
 use App\Util\Media\Blurhash;
 use App\Util\Media\ImageDriverManager;
+use App\Util\Media\Palette;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Config;
@@ -81,6 +83,23 @@ it('resizes, thumbnails and hashes an upload in one job', function () {
         ->and(array_slice(getimagesizefromstring($disk->get($media->thumbnail_path)), 0, 2))->toBe([640, 640]);
 
     Bus::assertDispatched(MediaStoragePipeline::class);
+});
+
+it('saves the photo colors with the thumbnail', function () {
+    $media = processImageSeed(processImageJpeg(1200, 800));
+
+    (new ProcessImage($media))->handle();
+    $media->refresh();
+
+    expect($media->palette)->toMatch('/^[0-9a-f]{6}$/')
+        ->and(hexdec(substr($media->palette, 0, 2)))->toBeBetween(46, 56)
+        ->and(hexdec(substr($media->palette, 2, 2)))->toBeBetween(97, 107)
+        ->and(hexdec(substr($media->palette, 4, 2)))->toBeBetween(199, 209);
+});
+
+it('saves no colors when the photo can not be sampled', function () {
+    expect((new ProcessedImage('x', 'jpg', 1, 1, 1, 1, 'square'))->palette)->toBeNull()
+        ->and(Palette::fromPixels([]))->toBeNull();
 });
 
 it('removes the original when the output extension changes', function () {

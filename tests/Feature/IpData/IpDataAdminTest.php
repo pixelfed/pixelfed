@@ -77,35 +77,41 @@ function ipdAdminData(): void
     ipdAdminImport("network,asn,country_code,name,org,domain\n203.0.112.0/20,14061,US,DIGITALOCEAN-ASN,\"DigitalOcean, LLC\",digitalocean.com\n");
 }
 
-it('keeps the ip data page admin only', function () {
-    $user = User::factory()->create(['is_admin' => false]);
+it('keeps ip data admin only', function () {
+    actingAsAdminApi(User::factory()->create(['is_admin' => false]));
 
-    $this->actingAs($user)->get('/i/admin/ip-data')->assertRedirect(config('app.url'));
-    $this->actingAs($user)->postJson('/i/admin/ip-data/upload')->assertRedirect(config('app.url'));
+    $this->getJson('/api/v1.2/admin/ip-data')->assertForbidden();
+    $this->postJson('/api/v1.2/admin/ip-data/upload')->assertForbidden();
+
     expect(IpDataset::count())->toBe(0);
 });
 
 it('shows datasets, lookups and top signup networks', function () {
     ipdAdminData();
     User::factory()->count(2)->create(['app_register_ip' => '203.0.113.42']);
+    actingAsAdminApi(ipdAdmin());
 
-    $this->actingAs(ipdAdmin())
-        ->get('/i/admin/ip-data?ip=203.0.113.42')
+    $data = $this->getJson('/api/v1.2/admin/ip-data')
         ->assertOk()
-        ->assertSee('IP to Country')
-        ->assertSee('DigitalOcean, LLC')
-        ->assertSee('203.0.112.0/20')
-        ->assertSee('2 local accounts')
-        ->assertSee('AS14061')
-        ->assertSee('IPLocate.io');
+        ->assertJsonPath('available', fn ($available) => (bool) $available);
+
+    expect(collect($data->json('datasets'))->whereNotNull('active')->pluck('type')->all())->toContain('asn', 'country')
+        ->and(json_encode($data->json('top_networks')))->toContain('14061');
+
+    $this->getJson('/api/v1.2/admin/ip-data/lookup?ip=203.0.113.42')
+        ->assertOk()
+        ->assertJsonPath('signups', 2)
+        ->assertJsonPath('result.asn.number', 14061)
+        ->assertJsonPath('result.asn.org', 'DigitalOcean, LLC')
+        ->assertJsonPath('result.country.code', 'US');
 });
 
 it('accepts a chunked upload and queues the import', function () {
     $csv = "network,continent_code,country_code,country_name\n203.0.113.0/24,NA,US,United States\n198.51.100.0/24,AS,VN,Vietnam\n";
     $half = intdiv(strlen($csv), 2);
-    $admin = ipdAdmin();
+    $admin = actingAsAdminApi(ipdAdmin());
 
-    $send = fn (int $offset, string $bytes, bool $final) => $this->actingAs($admin)->post('/i/admin/ip-data/upload', [
+    $send = fn (int $offset, string $bytes, bool $final) => $this->post('/api/v1.2/admin/ip-data/upload', [
         'upload_id' => str_repeat('a', 32),
         'offset' => $offset,
         'total' => strlen($csv),
@@ -136,11 +142,13 @@ it('accepts a chunked upload and queues the import', function () {
     expect($dataset->status)->toBe('active');
     expect($dataset->rows_imported)->toBe(2);
 
-    $this->actingAs($admin)->getJson('/i/admin/ip-data/status')->assertOk()->assertJson(['running' => false]);
+    $running = collect($this->getJson('/api/v1.2/admin/ip-data')->assertOk()->json('datasets'))->pluck('running')->filter();
+    expect($running)->toBeEmpty();
 });
 
 it('rejects uploads that are not csv or zip files', function () {
-    $this->actingAs(ipdAdmin())->post('/i/admin/ip-data/upload', [
+    actingAsAdminApi(ipdAdmin());
+    $this->post('/api/v1.2/admin/ip-data/upload', [
         'upload_id' => str_repeat('b', 32),
         'offset' => 0,
         'total' => 5,
@@ -160,9 +168,8 @@ it('lets admins cancel a running import', function () {
 
     expect($dataset->status)->toBe('pending');
 
-    $this->actingAs(ipdAdmin())
-        ->post('/i/admin/ip-data/'.$dataset->id.'/cancel')
-        ->assertRedirect('/i/admin/ip-data');
+    actingAsAdminApi(ipdAdmin());
+    $this->postJson("/api/v1.2/admin/ip-data/{$dataset->id}/cancel")->assertOk();
 
     expect($dataset->fresh()->status)->toBe('cancelled');
 });
@@ -174,43 +181,39 @@ it('filters users by asn, country and ip', function () {
 
     expect((int) $match->fresh()->signup_asn)->toBe(14061);
 
-    $admin = ipdAdmin();
+    actingAsAdminApi(ipdAdmin());
 
-    foreach (['asn:AS14061', 'asn:14061', 'country:us', 'ip:203.0.113.42'] as $q) {
-        $this->actingAs($admin)
-            ->get('/i/admin/users/list?a=search&q='.urlencode($q))
-            ->assertOk()
-            ->assertSee('seoboost')
-            ->assertDontSee('minalens');
+    foreach (['q=asn:AS14061', 'q=asn:14061', 'q=country:us', 'q=ip:203.0.113.42', 'network=14061', 'country=US'] as $query) {
+        $names = $this->getJson('/api/v1.2/admin/users?'.$query)->assertOk()->collect('data')->pluck('username')->all();
+
+        expect($names)->toBe(['seoboost']);
     }
 });
 
-it('shows the signup network and same ip accounts on the user page', function () {
+it('shows the signup network and similar signups on the user page', function () {
     ipdAdminData();
     $user = User::factory()->create(['username' => 'seoboost', 'app_register_ip' => '203.0.113.42']);
     User::factory()->create(['username' => 'bestcasino', 'app_register_ip' => '203.0.113.42']);
 
-    $this->actingAs(ipdAdmin())
-        ->get('/i/admin/users/show/'.$user->id)
+    actingAsAdminApi(ipdAdmin());
+
+    $detail = $this->getJson("/api/v1.2/admin/users/{$user->id}")
         ->assertOk()
-        ->assertSee('Signup network')
-        ->assertSee('DigitalOcean, LLC')
-        ->assertSee('Block AS14061')
-        ->assertSee('Block 203.0.112.0/20')
-        ->assertSee('Same signup IP')
-        ->assertSee('bestcasino');
+        ->assertJsonPath('signup.asn', 14061);
+
+    expect($detail->json('signup.network'))->toContain('AS14061')
+        ->and($detail->json('similar.asn'))->toBe(14061)
+        ->and($detail->json('similar.week'))->toBe(1);
 });
 
-it('adds signup networks to the dashboard accounts api', function () {
+it('adds signup networks to the user list', function () {
     ipdAdminData();
-    User::factory()->create(['app_register_ip' => '203.0.113.42']);
+    User::factory()->create(['username' => 'seoboost', 'app_register_ip' => '203.0.113.42']);
+    actingAsAdminApi(ipdAdmin());
 
-    $data = $this->actingAs(ipdAdmin())->getJson('/i/admin/api/accounts')->assertOk()->json('data');
-    $withNetwork = collect($data)->firstWhere('signup_network', '!=', null);
+    $row = $this->getJson('/api/v1.2/admin/users?q=seoboost')->assertOk()->json('data.0');
 
-    expect($withNetwork)->not->toBeNull();
-    expect($withNetwork['signup_network']['asn']['number'])->toBe(14061);
-    expect($withNetwork['signup_network']['country']['code'])->toBe('US');
+    expect(json_encode($row))->toContain('14061');
 });
 
 it('blocks signups by asn and country through the registration guard', function () {

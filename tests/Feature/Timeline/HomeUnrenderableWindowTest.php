@@ -32,6 +32,7 @@ function unrenderableViewer(): array
 {
     $viewer = User::factory()->create();
     $viewer->refresh();
+    $viewer->settings->update(['other' => ['enable_reblogs' => false]]);
     $author = User::factory()->create();
     $author->refresh();
     Follower::withoutEvents(fn () => Follower::create([

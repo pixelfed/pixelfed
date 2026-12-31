@@ -43,9 +43,9 @@ function warmedFollower(Profile $target): Profile
 
 function goPrivate(User $user, string $mode): void
 {
-    test()->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post(route('settings.privacy.account'), ['mode' => $mode, 'duration' => 60])
+    actingAsApi($user);
+
+    test()->postJson('/api/v1.2/settings/privacy/private', ['mode' => $mode, 'password' => 'password'])
         ->assertOk();
 }
 

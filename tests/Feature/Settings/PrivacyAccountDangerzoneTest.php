@@ -15,31 +15,13 @@ beforeEach(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Privacy "make account private" dangerzone round-trip
+| Password confirmation redirect param
 |--------------------------------------------------------------------------
 |
-| The modal posts via axios (X-Requested-With + JSON Accept), so a stale
-| password confirmation yields a 423 JSON RequirePassword response, not a
-| 302. The frontend handles 423 by routing to password.confirm with a
-| redirect param, and confirmPassword must honor that param so the user
-| round-trips back after confirming.
+| confirmPassword must honor a same-origin redirect param so the user returns
+| to the page they came from, and ignore an off-site one.
 |
 */
-
-it('returns 423 JSON for the XHR privacy request when password is unconfirmed', function () {
-    $user = User::factory()->create();
-    $user->refresh();
-
-    $this->actingAs($user)
-        ->withHeader('X-Requested-With', 'XMLHttpRequest')
-        ->withHeader('Accept', 'application/json, text/plain, */*')
-        ->post(route('settings.privacy.account'), [
-            'mode' => 'remove-all',
-            'duration' => 60,
-        ])
-        ->assertStatus(423)
-        ->assertJson(['message' => 'Password confirmation required.']);
-});
 
 it('honors a same-origin redirect param through the password confirmation round-trip', function () {
     $user = User::factory()->create(['password' => Hash::make('secret-password')]);

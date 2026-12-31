@@ -11,7 +11,7 @@ uses(LazilyRefreshDatabase::class);
 
 /*
 |--------------------------------------------------------------------------
-| POST /settings/privacy/account — remove-all
+| POST /api/v1.2/settings/privacy/private — remove-all
 |--------------------------------------------------------------------------
 |
 | The "Remove existing followers" option must delete every follower (across
@@ -45,12 +45,12 @@ describe('remove-all', function () {
 
         expect(Follower::whereFollowingId($profile->id)->count())->toBe($followerCount);
 
-        $this->actingAs($user)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->post(route('settings.privacy.account'), [
-                'mode' => 'remove-all',
-                'duration' => 60,
-            ])
+        actingAsApi($user);
+
+        $this->postJson('/api/v1.2/settings/privacy/private', [
+            'mode' => 'remove-all',
+            'password' => 'password',
+        ])
             ->assertOk();
 
         // A job per removed follower, across all chunks (not just the first 100).
@@ -65,7 +65,7 @@ describe('remove-all', function () {
             ->and((bool) $profile->is_suggestable)->toBeFalse();
     });
 
-    it('requires password confirmation (dangerzone) before removing followers', function () {
+    it('requires the password before removing followers', function () {
         $user = User::factory()->create();
         $user->refresh();
         $profile = $user->profile;
@@ -77,14 +77,13 @@ describe('remove-all', function () {
             'local_profile' => true,
         ]);
 
-        // No confirmed-password session: dangerzone must redirect to the confirm
-        // page and the destructive action must not run.
-        $this->actingAs($user)
-            ->post(route('settings.privacy.account'), [
-                'mode' => 'remove-all',
-                'duration' => 60,
-            ])
-            ->assertRedirect(route('password.confirm'));
+        actingAsApi($user);
+
+        $this->postJson('/api/v1.2/settings/privacy/private', ['mode' => 'remove-all'])
+            ->assertJsonValidationErrors('password');
+
+        $this->postJson('/api/v1.2/settings/privacy/private', ['mode' => 'remove-all', 'password' => 'wrong'])
+            ->assertJsonValidationErrors('password');
 
         expect(Follower::whereFollowingId($profile->id)->count())->toBe(1);
         $profile->refresh();

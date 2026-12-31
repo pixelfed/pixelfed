@@ -22,30 +22,18 @@ function ausUser(string $username, array $profile = [], array $attrs = []): User
     return $user->refresh();
 }
 
-function ausSearch($test, string $q, bool $trashed = false): array
+function ausSearch($test, string $q): array
 {
-    $admin = User::where('username', 'searchadmin')->first()
-        ?? User::factory()->admin()->create(['username' => 'searchadmin']);
-    $admin->refresh();
+    actingAsAdminApi(User::where('username', 'searchadmin')->first() ?? User::factory()->admin()->create(['username' => 'searchadmin']));
 
-    $query = ['a' => 'search', 'q' => $q];
-    if ($trashed) {
-        $query['trashed'] = '1';
-    }
-
-    $names = null;
-
-    $test->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->get('/i/admin/users/list?'.http_build_query($query))
+    return $test->getJson('/api/v1.2/admin/users?'.http_build_query(['q' => $q]))
         ->assertOk()
-        ->assertViewHas('users', function ($users) use (&$names) {
-            $names = $users->pluck('username')->reject(fn ($u) => $u === 'searchadmin')->sort()->values()->all();
-
-            return true;
-        });
-
-    return $names;
+        ->collect('data')
+        ->pluck('username')
+        ->reject('searchadmin')
+        ->sort()
+        ->values()
+        ->all();
 }
 
 it('matches bios containing the term when there is no wildcard', function () {
@@ -93,9 +81,9 @@ it('still searches usernames by default', function () {
     expect(ausSearch($this, 'casino'))->toBe(['casinobot']);
 });
 
-it('keeps the search applied when showing deleted accounts', function () {
+it('leaves deleted accounts out', function () {
     ausUser('deletedspam', ['bio' => 't.me/spam'], ['status' => 'deleted']);
-    ausUser('deletedother', ['bio' => 'just photos'], ['delete_after' => now()->addMonth()]);
+    ausUser('activespam', ['bio' => 't.me/spam']);
 
-    expect(ausSearch($this, 'bio:t.me', true))->toBe(['deletedspam']);
+    expect(ausSearch($this, 'bio:t.me'))->toBe(['activespam']);
 });

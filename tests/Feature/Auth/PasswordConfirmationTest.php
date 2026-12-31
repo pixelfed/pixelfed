@@ -26,7 +26,7 @@ it('renders the password confirmation page', function () {
     $this->actingAs($user)
         ->get(route('password.confirm'))
         ->assertOk()
-        ->assertSee('Confirm Password');
+        ->assertSee('name="password"', false);
 });
 
 it('confirms password with correct credentials', function () {
@@ -41,7 +41,7 @@ it('confirms password with correct credentials', function () {
         ])->assertRedirect();
 
     $this->actingAs($user)
-        ->get('/settings/security')
+        ->get('/settings/developers')
         ->assertOk();
 });
 
@@ -63,9 +63,9 @@ it('redirects protected routes to password confirmation', function () {
     $user->refresh();
 
     $protectedRoutes = [
-        '/settings/security',
-        '/settings/applications',
-        '/settings/data-export',
+        '/settings/developers',
+        '/oauth/clients',
+        '/oauth/personal-access-tokens',
     ];
 
     foreach ($protectedRoutes as $route) {

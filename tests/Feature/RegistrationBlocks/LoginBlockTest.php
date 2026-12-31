@@ -41,7 +41,7 @@ it('keeps blocks signup only unless they are set to block sign ins', function ()
     expect(RegistrationBlockService::ipBlocked('203.0.113.9', false))->toBeTrue();
     expect(RegistrationBlockService::loginBlocked('203.0.113.9', $user, false))->toBeFalse();
 
-    lbLogin($this, $user, '203.0.113.9')->assertRedirect('/i/web');
+    lbLogin($this, $user, '203.0.113.9')->assertRedirect('/');
     $this->assertAuthenticatedAs($user);
 });
 
@@ -56,7 +56,7 @@ it('stops sign ins from a blocked ip and logs the attempt', function () {
     expect($block->fresh()->hits)->toBe(1);
     expect(AccountLog::where('user_id', $user->id)->where('action', 'auth.login.network_blocked')->exists())->toBeTrue();
 
-    lbLogin($this, $user, '198.51.100.9')->assertRedirect('/i/web');
+    lbLogin($this, $user, '198.51.100.9')->assertRedirect('/');
     $this->assertAuthenticatedAs($user);
 });
 
@@ -64,7 +64,7 @@ it('never blocks admins from signing in', function () {
     RegistrationBlockService::store('ip', 'exact', '203.0.113.0/24', null, null, null, true);
     $admin = lbUser(['is_admin' => true]);
 
-    lbLogin($this, $admin, '203.0.113.9')->assertRedirect('/i/web');
+    lbLogin($this, $admin, '203.0.113.9')->assertRedirect('/');
     $this->assertAuthenticatedAs($admin);
 });
 
@@ -109,37 +109,31 @@ it('stops sign ins by asn using the ip data', function () {
     lbLogin($this, $user, '203.0.113.200')->assertSessionHasErrors('email');
     $this->assertGuest();
 
-    lbLogin($this, $user, '198.51.100.1')->assertRedirect('/i/web');
+    lbLogin($this, $user, '198.51.100.1')->assertRedirect('/');
     $this->assertAuthenticatedAs($user);
 });
 
 it('lets admins turn sign in blocking on and off per block', function () {
-    $admin = lbUser(['is_admin' => true]);
+    actingAsAdminApi(lbUser(['is_admin' => true]));
     $ip = RegistrationBlockService::store('ip', 'exact', '203.0.113.7');
     $email = RegistrationBlockService::store('email_domain', 'exact', 'spam.example');
 
-    $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post('/i/admin/registration-blocks/'.$ip->id.'/logins')
-        ->assertRedirect();
+    $this->patchJson("/api/v1.2/admin/signups/{$ip->id}", ['block_logins' => true])->assertOk();
     expect($ip->fresh()->block_logins)->toBeTrue();
 
-    $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post('/i/admin/registration-blocks/'.$email->id.'/logins')
-        ->assertSessionHasErrors('patterns');
+    $this->patchJson("/api/v1.2/admin/signups/{$ip->id}", ['block_logins' => false])->assertOk();
+    expect($ip->fresh()->block_logins)->toBeFalse();
+
+    $this->patchJson("/api/v1.2/admin/signups/{$email->id}", ['block_logins' => true])->assertUnprocessable();
     expect($email->fresh()->block_logins)->toBeFalse();
 
-    $this->actingAs($admin)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post('/i/admin/registration-blocks', [
-            'type' => 'asn',
-            'match_type' => 'exact',
-            'patterns' => "AS16276\nAS7552",
-            'expires' => 'never',
-            'block_logins' => '1',
-        ])
-        ->assertRedirect();
+    $this->postJson('/api/v1.2/admin/signups', [
+        'type' => 'asn',
+        'match_type' => 'exact',
+        'patterns' => "AS16276\nAS7552",
+        'expires' => 'never',
+        'block_logins' => true,
+    ])->assertCreated();
 
     expect(RegistrationBlock::where('type', 'asn')->where('block_logins', true)->count())->toBe(2);
 });

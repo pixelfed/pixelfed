@@ -70,10 +70,11 @@ it('revokes oauth access and refresh tokens when temporarily disabling', functio
     expect(DB::table('oauth_access_tokens')->where('id', $atId)->exists())->toBeTrue();
     expect(DB::table('oauth_refresh_tokens')->where('id', $rtId)->exists())->toBeTrue();
 
-    $this->actingAs($user)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->post('/settings/remove/request/temporary')
-        ->assertRedirect('/');
+    actingAsApi($user);
+
+    $this->postJson('/api/v1.2/settings/account/deactivate', ['password' => 'password'])
+        ->assertOk()
+        ->assertJsonPath('status', 'disabled');
 
     // Account is disabled.
     expect($user->fresh()->status)->toBe('disabled');

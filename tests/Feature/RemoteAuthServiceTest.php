@@ -4,9 +4,14 @@ use App\Models\RemoteAuthInstance;
 use App\Services\Account\RemoteAuthService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 uses(LazilyRefreshDatabase::class);
+
+beforeEach(function () {
+    Cache::put('helpers:url:public-ips:v2:'.hash('xxh128', 'mastodon.example'), ['state' => 'ok', 'ips' => ['203.0.113.40']], 3600);
+});
 
 function activeRemoteAuthInstance(string $domain = 'mastodon.example'): RemoteAuthInstance
 {

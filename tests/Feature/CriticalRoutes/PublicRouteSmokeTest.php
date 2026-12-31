@@ -102,7 +102,7 @@ describe('guest profile page (regression: cached UserSetting model)', function (
         $user = User::factory()->create();
         $user->refresh();
 
-        $this->get('/'.$user->username)
+        $this->get('/@'.$user->username)
             ->assertStatus(200);
     });
 
@@ -111,12 +111,12 @@ describe('guest profile page (regression: cached UserSetting model)', function (
         $user->refresh();
 
         // First request populates the profile:settings cache.
-        $this->get('/'.$user->username)
+        $this->get('/@'.$user->username)
             ->assertStatus(200);
 
         // Second request reads from cache — this is where a cached Eloquent
         // model previously deserialized as an incomplete object and 500'd.
-        $this->get('/'.$user->username)
+        $this->get('/@'.$user->username)
             ->assertStatus(200);
     });
 
@@ -128,8 +128,8 @@ describe('guest profile page (regression: cached UserSetting model)', function (
         // to defaults instead of throwing on a null relation.
         UserSetting::where('user_id', $user->id)->delete();
 
-        $this->get('/'.$user->username)->assertStatus(200);
-        $this->get('/'.$user->username)->assertStatus(200);
+        $this->get('/@'.$user->username)->assertStatus(200);
+        $this->get('/@'.$user->username)->assertStatus(200);
     });
 });
 
@@ -154,13 +154,11 @@ describe('static site pages (regression: cached Page model)', function () {
             'active' => true,
         ]);
 
-        $this->get('/site/terms')
-            ->assertStatus(200)
-            ->assertSee('Custom terms content', false);
+        foreach ([1, 2] as $request) {
+            $this->get('/site/terms')->assertStatus(200);
 
-        $this->get('/site/terms')
-            ->assertStatus(200)
-            ->assertSee('Custom terms content', false);
+            expect($this->getJson('/api/v1.2/site/pages/terms')->assertStatus(200)->getContent())->toContain('Custom terms content');
+        }
     });
 
     it('loads legal notice twice when a page exists', function () {
@@ -171,13 +169,11 @@ describe('static site pages (regression: cached Page model)', function () {
             'active' => true,
         ]);
 
-        $this->get('/site/legal-notice')
-            ->assertStatus(200)
-            ->assertSee('Legal notice body', false);
+        foreach ([1, 2] as $request) {
+            $this->get('/site/legal-notice')->assertStatus(200);
 
-        $this->get('/site/legal-notice')
-            ->assertStatus(200)
-            ->assertSee('Legal notice body', false);
+            expect($this->getJson('/api/v1.2/site/pages/legal-notice')->assertStatus(200)->getContent())->toContain('Legal notice body');
+        }
     });
 
     it('loads mobile terms and privacy twice', function () {
@@ -201,8 +197,8 @@ describe('static informational pages load for guests', function () {
         $this->get('/site/open-source')->assertStatus(200);
     });
 
-    test('developer api page loads', function () {
-        $this->get('/site/developer-api')->assertStatus(200);
+    test('developer api page goes to open source', function () {
+        $this->get('/site/developer-api')->assertRedirect('/site/open-source');
     });
 
     test('getting started kb page loads', function () {
@@ -231,13 +227,11 @@ describe('community guidelines page (regression: cached page render)', function 
             'active' => true,
         ]);
 
-        $this->get('/site/kb/community-guidelines')
-            ->assertStatus(200)
-            ->assertSee('Be excellent to each other', false);
+        foreach ([1, 2] as $request) {
+            $this->get('/site/kb/community-guidelines')->assertStatus(200);
 
-        $this->get('/site/kb/community-guidelines')
-            ->assertStatus(200)
-            ->assertSee('Be excellent to each other', false);
+            expect($this->getJson('/api/v1.2/site/pages/community-guidelines')->assertStatus(200)->getContent())->toContain('Be excellent to each other');
+        }
     });
 });
 

@@ -55,7 +55,7 @@ it('does not propagate a ConnectionException from a momentarily-unreachable remo
     // cache so validateDestination treats the host as publicly resolvable, and
     // the banned-domains cache so the production ban check hits cache
     // (validateUrl runs its ban check only in production).
-    Cache::put('helpers:url:public-ips:'.hash('xxh128', 'remote.example'), ['203.0.113.40'], 3600);
+    Cache::put('helpers:url:public-ips:v2:'.hash('xxh128', 'remote.example'), ['state' => 'ok', 'ips' => ['203.0.113.40']], 3600);
     Cache::put('instances:banned:domains', [], 1209600);
 
     $payload = [

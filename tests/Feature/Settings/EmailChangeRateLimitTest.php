@@ -9,7 +9,7 @@ uses(LazilyRefreshDatabase::class);
 
 /*
 |--------------------------------------------------------------------------
-| POST /settings/email must be rate limited
+| PUT /api/v1.2/settings/email must be rate limited
 |--------------------------------------------------------------------------
 |
 | emailUpdate auto-dispatches a ConfirmEmail on every address change. Without
@@ -28,26 +28,17 @@ beforeEach(function () {
     Mail::fake();
 });
 
-function confirmedSudo(): array
-{
-    return ['auth.password_confirmed_at' => time()];
-}
-
 it('throttles repeated email changes to distinct addresses', function () {
     $user = User::factory()->create(['email_verified_at' => now()]);
-    $user->refresh();
+    actingAsApi($user);
 
     // 3 changes allowed per 10 minutes.
     for ($i = 1; $i <= 3; $i++) {
-        $this->actingAs($user)
-            ->withSession(confirmedSudo())
-            ->post('/settings/email', ['email' => "victim{$i}@example.test"])
-            ->assertStatus(302);
+        $this->putJson('/api/v1.2/settings/email', ['email' => "victim{$i}@example.test", 'password' => 'password'])
+            ->assertOk();
     }
 
     // The 4th change within the window must be throttled.
-    $this->actingAs($user)
-        ->withSession(confirmedSudo())
-        ->post('/settings/email', ['email' => 'victim4@example.test'])
+    $this->putJson('/api/v1.2/settings/email', ['email' => 'victim4@example.test', 'password' => 'password'])
         ->assertStatus(429);
 });

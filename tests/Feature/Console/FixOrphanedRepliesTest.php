@@ -33,7 +33,7 @@ beforeEach(function () {
 function orphanSeedHosts(): void
 {
     foreach (['remote.example', 'other.example', config('pixelfed.domain.app')] as $host) {
-        Cache::put('helpers:url:public-ips:'.hash('xxh128', $host), ['203.0.113.40'], 3600);
+        Cache::put('helpers:url:public-ips:v2:'.hash('xxh128', $host), ['state' => 'ok', 'ips' => ['203.0.113.40']], 3600);
     }
 
     Cache::put('instances:banned:domains', [], 1209600);

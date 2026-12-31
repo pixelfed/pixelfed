@@ -18,13 +18,13 @@ describe('compose page', function () {
         $user->refresh();
 
         $this->actingAs($user)
-            ->get('/i/compose')
+            ->get('/compose')
             ->assertOk();
     });
 
     it('requires authentication', function () {
-        $this->get('/i/compose')
-            ->assertStatus(403);
+        $this->get('/compose')
+            ->assertRedirect('/login');
     });
 });
 

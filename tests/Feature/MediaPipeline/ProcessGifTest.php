@@ -133,6 +133,7 @@ it('turns an animated GIF into a looping MP4 with a still poster on white', func
         ->and(processGifPixel($poster, 390, 10)[0])->toBeGreaterThan(150)
         ->and([$media->width, $media->height])->toEqual([400, 300])
         ->and($media->blurhash)->not->toBe(Blurhash::DEFAULT_HASH)
+        ->and($media->palette)->toMatch('/^([0-9a-f]{6}){1,3}$/')
         ->and($media->processed_at)->not->toBeNull()
         ->and($media->statusMime())->toBe('image/gif')
         ->and((new MediaTransformer)->transform($media)['type'])->toBe('gifv')

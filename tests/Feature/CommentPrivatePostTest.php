@@ -13,37 +13,36 @@ uses(LazilyRefreshDatabase::class);
 | Comment on Private Post - Access Control Tests
 |--------------------------------------------------------------------------
 |
-| Regression tests for the FollowerService import in CommentController.
 | Ensures that non-followers are denied and followers are allowed to
-| comment on private posts via POST /i/comment.
+| comment on private posts.
 |
 */
 
 describe('commenting on private posts', function () {
     it('denies non-follower from commenting on a private post', function () {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['last_active_at' => now()]);
         $owner->refresh();
 
-        $commenter = User::factory()->create();
+        $commenter = User::factory()->create(['last_active_at' => now()]);
         $commenter->refresh();
 
         $status = Status::factory()->private()->create([
             'profile_id' => $owner->profile->id,
         ]);
 
-        $this->actingAs($commenter)
-            ->post('/i/comment', [
-                'item' => $status->id,
-                'comment' => 'This should be denied',
-            ])
-            ->assertNotFound();
+        actingAsApi($commenter);
+
+        $this->postJson('/api/v1/statuses', [
+            'in_reply_to_id' => (string) $status->id,
+            'status' => 'This should be denied',
+        ])->assertNotFound();
     });
 
     it('allows a follower to comment on a private post', function () {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['last_active_at' => now()]);
         $owner->refresh();
 
-        $commenter = User::factory()->create();
+        $commenter = User::factory()->create(['last_active_at' => now()]);
         $commenter->refresh();
 
         Follower::create([
@@ -57,41 +56,45 @@ describe('commenting on private posts', function () {
             'profile_id' => $owner->profile->id,
         ]);
 
-        $this->actingAs($commenter)
-            ->post('/i/comment', [
-                'item' => $status->id,
-                'comment' => 'This should be allowed',
-            ])
-            ->assertStatus(302);
+        actingAsApi($commenter);
+
+        $this->postJson('/api/v1/statuses', [
+            'in_reply_to_id' => (string) $status->id,
+            'status' => 'This should be allowed',
+        ])->assertOk();
+
+        expect(Status::where('in_reply_to_id', $status->id)->value('scope'))->toBe('private');
     });
 
     it('allows the post owner to comment on their own private post', function () {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['last_active_at' => now()]);
         $owner->refresh();
 
         $status = Status::factory()->private()->create([
             'profile_id' => $owner->profile->id,
         ]);
 
-        $this->actingAs($owner)
-            ->post('/i/comment', [
-                'item' => $status->id,
-                'comment' => 'Owner commenting on own post',
-            ])
-            ->assertStatus(302);
+        actingAsApi($owner);
+
+        $this->postJson('/api/v1/statuses', [
+            'in_reply_to_id' => (string) $status->id,
+            'status' => 'Owner commenting on own post',
+        ])->assertOk();
+
+        expect(Status::where('in_reply_to_id', $status->id)->value('scope'))->toBe('private');
     });
 
     it('denies unauthenticated users from commenting', function () {
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['last_active_at' => now()]);
         $owner->refresh();
 
         $status = Status::factory()->private()->create([
             'profile_id' => $owner->profile->id,
         ]);
 
-        $this->post('/i/comment', [
-            'item' => $status->id,
-            'comment' => 'Anonymous comment',
-        ])->assertForbidden();
+        $this->postJson('/api/v1/statuses', [
+            'in_reply_to_id' => (string) $status->id,
+            'status' => 'Anonymous comment',
+        ])->assertUnauthorized();
     });
 });

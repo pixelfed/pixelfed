@@ -62,7 +62,7 @@ function emptyLinkHideFilter(int $pid): void
         'action' => 1,
     ]);
     $filter->keywords()->create(['keyword' => 'hideme', 'whole_word' => false]);
-    Cache::forget('filters:v3:'.$pid);
+    Cache::forget('filters:v4:'.$pid);
 }
 
 it('points the next cursor at the display-order oldest member of an empty page', function () {

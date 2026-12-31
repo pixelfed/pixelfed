@@ -58,7 +58,7 @@ it('applies throttle middleware to login', function () {
 });
 
 it('applies auth middleware to protected web routes', function () {
-    $this->get('/settings/home')
+    $this->get('/settings')
         ->assertRedirect('/login');
 });
 
@@ -67,7 +67,7 @@ it('applies password confirmation middleware', function () {
     $user->refresh();
 
     $this->actingAs($user)
-        ->get('/settings/security')
+        ->get('/settings/developers')
         ->assertRedirect(route('password.confirm'));
 });
 
@@ -101,7 +101,7 @@ it('does not gate an already-authenticated 2fa user per-request', function () {
     $user->refresh();
 
     $this->actingAs($user)
-        ->get('/settings/home')
+        ->get('/settings')
         ->assertOk();
 });
 
@@ -112,6 +112,6 @@ it('allows an authenticated user without 2fa to browse', function () {
     $user->refresh();
 
     $this->actingAs($user)
-        ->get('/settings/home')
+        ->get('/settings')
         ->assertOk();
 });

@@ -1,6 +1,9 @@
 <?php
 
 use App\Rules\ValidUsername;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+
+uses(LazilyRefreshDatabase::class);
 
 /**
  * Run the ValidUsername rule and return the failure message, or null if it passed.

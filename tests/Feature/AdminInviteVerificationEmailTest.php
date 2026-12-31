@@ -4,6 +4,7 @@ use App\Mail\ConfirmEmail;
 use App\Models\AdminInvite;
 use App\Models\EmailVerification;
 use App\Models\User;
+use App\Services\PendingLoginService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Mail;
@@ -51,7 +52,7 @@ it('sends a verification email when the invite requires verification', function 
             'email' => 'invited.admininvite@gmail.com',
             'password' => 'SecurePass123!',
             'password_confirm' => 'SecurePass123!',
-        ])->assertRedirect('/');
+        ])->assertRedirect(route('login', ['step' => PendingLoginService::STEP_VERIFY]));
 
     $user = User::where('email', 'invited.admininvite@gmail.com')->first();
 

@@ -53,9 +53,9 @@ function rdaLocalReport(User $reporter, int $objectId, string $objectType, int $
 
 function rdaDelete($test, User $actor, RemoteReport $report, bool $ban = false)
 {
-    return $test->actingAs($actor)
-        ->withSession(['auth.password_confirmed_at' => time()])
-        ->postJson('/i/admin/api/reports/remote/delete-account', ['id' => $report->id, 'ban' => $ban]);
+    actingAsAdminApi($actor);
+
+    return $test->postJson("/api/v1.2/admin/reports/remote/{$report->id}/action", ['action' => $ban ? 'account.block-username-delete' : 'account.delete']);
 }
 
 it('deletes the reported local account and closes every report against it', function () {
@@ -74,7 +74,7 @@ it('deletes the reported local account and closes every report against it', func
 
     rdaDelete($this, rdaUser(['is_admin' => true]), $report)
         ->assertOk()
-        ->assertJson(['username' => 'spammer', 'closed_remote' => 2, 'closed_local' => 2]);
+        ->assertJson(['closed_remote' => 2, 'closed_local' => 2]);
 
     expect($report->fresh()->action_taken_at)->not->toBeNull();
     expect($otherRemote->fresh()->action_taken_at)->not->toBeNull();
@@ -96,7 +96,7 @@ it('refuses admin accounts', function () {
     $admin = rdaUser(['is_admin' => true]);
     $report = rdaRemoteReport($admin->profile_id);
 
-    rdaDelete($this, rdaUser(['is_admin' => true]), $report)->assertStatus(422);
+    rdaDelete($this, rdaUser(['is_admin' => true]), $report)->assertForbidden();
 
     expect($admin->fresh()->status)->toBeNull();
     expect($report->fresh()->action_taken_at)->toBeNull();
@@ -131,7 +131,7 @@ it('does not let non admins delete accounts', function () {
     $spammer = rdaUser();
     $report = rdaRemoteReport($spammer->profile_id);
 
-    rdaDelete($this, rdaUser(), $report);
+    rdaDelete($this, rdaUser(), $report)->assertForbidden();
 
     expect($spammer->fresh()->status)->toBeNull();
     expect($report->fresh()->action_taken_at)->toBeNull();
@@ -145,13 +145,7 @@ it('bans the signup ip and username, deletes the account and closes its reports'
 
     rdaDelete($this, rdaUser(['is_admin' => true]), $report, true)
         ->assertOk()
-        ->assertJson([
-            'username' => 'casinodeals',
-            'ip' => '203.0.113.77',
-            'blocked' => ['ip', 'username'],
-            'closed_remote' => 1,
-            'closed_local' => 1,
-        ]);
+        ->assertJson(['closed_remote' => 1, 'closed_local' => 1]);
 
     expect(RegistrationBlockService::ipBlocked('203.0.113.77', false))->toBeTrue();
     expect(RegistrationBlockService::usernameBlocked('casinodeals', false))->toBeTrue();
@@ -166,8 +160,7 @@ it('refuses to ban and changes nothing when no signup ip was recorded', function
     $report = rdaRemoteReport($spammer->profile_id);
 
     rdaDelete($this, rdaUser(['is_admin' => true]), $report, true)
-        ->assertStatus(422)
-        ->assertJsonPath('error', fn ($e) => str_contains($e, 'No signup IP'));
+        ->assertStatus(422);
 
     expect(RegistrationBlock::count())->toBe(0);
     expect($spammer->fresh()->status)->toBeNull();

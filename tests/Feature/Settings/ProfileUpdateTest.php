@@ -8,160 +8,74 @@ use Illuminate\Support\Facades\Mail;
 
 uses(LazilyRefreshDatabase::class);
 
-/*
-|--------------------------------------------------------------------------
-| Settings Profile Update Tests
-|--------------------------------------------------------------------------
-*/
-
 describe('profile update', function () {
+    beforeEach(function () {
+        $this->user = actingAsApi(User::factory()->create());
+    });
+
     it('updates the display name', function () {
-        $user = User::factory()->create();
-        $user->refresh();
+        $this->patchJson('/api/v1/accounts/update_credentials', ['display_name' => 'New Display Name'])
+            ->assertOk();
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'name' => 'New Display Name',
-            ])
-            ->assertRedirect('/settings/home');
-
-        $user->profile->refresh();
-        expect($user->profile->name)->toBe('New Display Name');
+        expect($this->user->profile->fresh()->name)->toBe('New Display Name');
     });
 
     it('updates the bio', function () {
-        $user = User::factory()->create();
-        $user->refresh();
+        $this->patchJson('/api/v1/accounts/update_credentials', ['note' => 'This is my updated bio'])
+            ->assertOk();
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'bio' => 'This is my updated bio',
-            ])
-            ->assertRedirect('/settings/home');
-
-        $user->profile->refresh();
-        expect($user->profile->bio)->toContain('This is my updated bio');
+        expect($this->user->profile->fresh()->bio)->toContain('This is my updated bio');
     });
 
     it('rejects a bio exceeding max length', function () {
-        $user = User::factory()->create();
-        $user->refresh();
-        $maxLen = config('pixelfed.max_bio_length', 125);
-
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'bio' => str_repeat('a', $maxLen + 10),
-            ])
-            ->assertSessionHasErrors('bio');
+        $this->patchJson('/api/v1/accounts/update_credentials', ['note' => str_repeat('a', config('pixelfed.max_bio_length', 125) + 10)])
+            ->assertJsonValidationErrors('note');
     });
 
-    it('rejects an invalid website URL', function () {
-        $user = User::factory()->create();
-        $user->refresh();
+    it('does not save an invalid website URL', function () {
+        $this->patchJson('/api/v1/accounts/update_credentials', ['website' => 'not-a-url'])
+            ->assertOk();
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'website' => 'not-a-url',
-            ])
-            ->assertSessionHasErrors('website');
+        expect($this->user->profile->fresh()->website)->toBeNull();
     });
 
     it('accepts a valid website URL', function () {
-        $user = User::factory()->create();
-        $user->refresh();
+        $this->patchJson('/api/v1/accounts/update_credentials', ['website' => 'https://example.com'])
+            ->assertOk();
 
-        $this->actingAs($user)
-            ->post('/settings/home', [
-                'website' => 'https://example.com',
-            ])
-            ->assertRedirect('/settings/home');
-
-        $user->profile->refresh();
-        expect($user->profile->website)->toBe('https://example.com');
+        expect($this->user->profile->fresh()->website)->toBe('https://example.com');
     });
 });
 
 describe('password change', function () {
-    it('changes password with correct current password', function () {
+    beforeEach(function () {
         Mail::fake();
+        $this->user = actingAsApi(User::factory()->create(['password' => Hash::make('old-password')]));
+    });
 
-        $user = User::factory()->create([
-            'password' => Hash::make('old-password'),
-        ]);
-        $user->refresh();
+    it('changes password with correct current password', function () {
+        $this->postJson('/api/v1.2/settings/password', [
+            'current_password' => 'old-password',
+            'password' => 'new-secure-pass-123',
+            'password_confirmation' => 'new-secure-pass-123',
+        ])->assertOk();
 
-        $this->actingAs($user)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->post('/settings/password', [
-                'current' => 'old-password',
-                'password' => 'new-secure-pass-123',
-                'password_confirmation' => 'new-secure-pass-123',
-            ])
-            ->assertRedirect('/settings/home');
-
-        $user->refresh();
-        expect(Hash::check('new-secure-pass-123', $user->password))->toBeTrue();
-
+        expect(Hash::check('new-secure-pass-123', $this->user->fresh()->password))->toBeTrue();
         Mail::assertSent(PasswordChange::class);
     });
 
-    it('rejects password change with wrong current password', function () {
-        $user = User::factory()->create([
-            'password' => Hash::make('old-password'),
-        ]);
-        $user->refresh();
+    it('rejects a password change', function (array $input, string $field) {
+        $this->postJson('/api/v1.2/settings/password', [
+            ...$input,
+            'password_confirmation' => $input['password'],
+        ])->assertJsonValidationErrors($field);
 
-        $this->actingAs($user)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->post('/settings/password', [
-                'current' => 'wrong-password',
-                'password' => 'new-secure-pass-123',
-                'password_confirmation' => 'new-secure-pass-123',
-            ])
-            ->assertRedirect();
-
-        $user->refresh();
-        expect(Hash::check('old-password', $user->password))->toBeTrue();
-    });
-
-    it('rejects password change when new password is same as current', function () {
-        $user = User::factory()->create([
-            'password' => Hash::make('same-password'),
-        ]);
-        $user->refresh();
-
-        $this->actingAs($user)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->post('/settings/password', [
-                'current' => 'same-password',
-                'password' => 'same-password',
-                'password_confirmation' => 'same-password',
-            ])
-            ->assertSessionHasErrors('password');
-    });
-
-    it('rejects password shorter than minimum length', function () {
-        $user = User::factory()->create([
-            'password' => Hash::make('old-password'),
-        ]);
-        $user->refresh();
-
-        $this->actingAs($user)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->post('/settings/password', [
-                'current' => 'old-password',
-                'password' => 'short',
-                'password_confirmation' => 'short',
-            ])
-            ->assertSessionHasErrors('password');
-    });
-
-    it('requires password confirmation to access the password page', function () {
-        $user = User::factory()->create();
-        $user->refresh();
-
-        $this->actingAs($user)
-            ->get('/settings/password')
-            ->assertRedirect(route('password.confirm'));
-    });
+        expect(Hash::check('old-password', $this->user->fresh()->password))->toBeTrue();
+        Mail::assertNothingSent();
+    })->with([
+        'wrong current password' => [['current_password' => 'wrong-password', 'password' => 'new-secure-pass-123'], 'current_password'],
+        'no current password' => [['password' => 'new-secure-pass-123'], 'current_password'],
+        'same as current' => [['current_password' => 'old-password', 'password' => 'old-password'], 'password'],
+        'too short' => [['current_password' => 'old-password', 'password' => 'short'], 'password'],
+    ]);
 });
