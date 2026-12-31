@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "682120b1574951e577a6a6af2da0bebe",
+    "content-hash": "3cb59898eb96d5f619a85033723cc149",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -3116,16 +3116,16 @@
         },
         {
             "name": "league/commonmark",
-            "version": "2.13.1",
+            "version": "2.13.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/thephpleague/commonmark.git",
-                "reference": "7ea1aebc15cdaf5323cdf9986f4567880ee2946a"
+                "reference": "1c5249bb58fd1996c3d28ebcd4c3458f45d0de66"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/7ea1aebc15cdaf5323cdf9986f4567880ee2946a",
-                "reference": "7ea1aebc15cdaf5323cdf9986f4567880ee2946a",
+                "url": "https://api.github.com/repos/thephpleague/commonmark/zipball/1c5249bb58fd1996c3d28ebcd4c3458f45d0de66",
+                "reference": "1c5249bb58fd1996c3d28ebcd4c3458f45d0de66",
                 "shasum": ""
             },
             "require": {
@@ -3215,8 +3215,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-30T21:14:48+00:00",
-            "published-time": "2026-12-30T21:23:33+00:00"
+            "time": "2026-12-31T11:53:51+00:00",
+            "published-time": "2026-12-31T12:02:37+00:00"
         },
         {
             "name": "league/config",
@@ -11113,107 +11113,6 @@
     ],
     "packages-dev": [
         {
-            "name": "baer-software/larabeacon",
-            "version": "v3.6.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/A-Baer/LaraBeacon.git",
-                "reference": "4c59afaf77c9d678a90789af5102bac039973353"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/A-Baer/LaraBeacon/zipball/4c59afaf77c9d678a90789af5102bac039973353",
-                "reference": "4c59afaf77c9d678a90789af5102bac039973353",
-                "shasum": ""
-            },
-            "require": {
-                "composer": "^2.4",
-                "composer-runtime-api": "^2.2",
-                "ext-json": "*",
-                "guzzlehttp/guzzle": "^7.8.2 || ^8.0",
-                "larastan/larastan": "^3.10",
-                "laravel/framework": "^12.0|^13.0",
-                "nikic/php-parser": "^5.4",
-                "php": "^8.2",
-                "phpstan/phpstan": "^2.2.2",
-                "phpstan/phpstan-deprecation-rules": "^2.0.1",
-                "symfony/finder": "^7.2|^8.0"
-            },
-            "require-dev": {
-                "barryvdh/laravel-ide-helper": "^3.0",
-                "brianium/paratest": "^7.0|^8.0",
-                "friendsofphp/php-cs-fixer": "^3.0",
-                "mockery/mockery": "^1.6",
-                "orchestra/testbench": "^10.0|^11.0",
-                "phpunit/phpunit": "^11.5|^12.5|^13.0",
-                "predis/predis": "^2.3|^3.0"
-            },
-            "suggest": {
-                "baer-software/larabeacon-pro": "Adds commercial analyzers and premium support."
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "BaerSoftware\\LaraBeacon\\LaraBeaconServiceProvider"
-                    ]
-                },
-                "branch-alias": {
-                    "dev-main": "3.0.x-dev"
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "BaerSoftware\\LaraBeacon\\": "src"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "LGPL-3.0-or-later"
-            ],
-            "authors": [
-                {
-                    "name": "Bär Softwareentwicklung UG (haftungsbeschränkt)",
-                    "email": "anthony.baer@baer-software.com",
-                    "homepage": "https://baer-software.com",
-                    "role": "Maintainer"
-                },
-                {
-                    "name": "Paras Malhotra",
-                    "email": "paras@laravel-enlightn.com",
-                    "role": "Original author"
-                },
-                {
-                    "name": "Miguel Piedrafita",
-                    "email": "soy@miguelpiedrafita.com"
-                },
-                {
-                    "name": "Lars Klopstra",
-                    "email": "lars@flowframe.nl"
-                }
-            ],
-            "description": "Production readiness, performance, security, and reliability checks for Laravel applications.",
-            "homepage": "https://github.com/A-Baer/LaraBeacon",
-            "keywords": [
-                "Audit",
-                "analysis tool",
-                "dynamic analysis",
-                "dynamic analyzer",
-                "laravel",
-                "package",
-                "performance",
-                "security",
-                "static analysis",
-                "static analyzer"
-            ],
-            "support": {
-                "issues": "https://github.com/A-Baer/LaraBeacon/issues",
-                "source": "https://github.com/A-Baer/LaraBeacon"
-            },
-            "time": "2026-12-28T14:17:29+00:00",
-            "published-time": "2026-12-28T14:19:22+00:00"
-        },
-        {
             "name": "barryvdh/laravel-ide-helper",
             "version": "v3.9.0",
             "source": {
@@ -13306,58 +13205,6 @@
             ],
             "time": "2026-12-21T22:18:31+00:00",
             "published-time": "2026-12-21T22:18:53+00:00"
-        },
-        {
-            "name": "phpstan/phpstan-deprecation-rules",
-            "version": "2.0.7",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/phpstan/phpstan-deprecation-rules.git",
-                "reference": "b0e238c8d05d309ef15064d83ee10426a33857a4"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/phpstan/phpstan-deprecation-rules/zipball/b0e238c8d05d309ef15064d83ee10426a33857a4",
-                "reference": "b0e238c8d05d309ef15064d83ee10426a33857a4",
-                "shasum": ""
-            },
-            "require": {
-                "php": "^7.4 || ^8.0",
-                "phpstan/phpstan": "^2.3.8"
-            },
-            "require-dev": {
-                "php-parallel-lint/php-parallel-lint": "^1.2",
-                "phpstan/phpstan-phpunit": "^2.0",
-                "phpunit/phpunit": "^9.6",
-                "shipmonk/name-collision-detector": "^2.1"
-            },
-            "type": "phpstan-extension",
-            "extra": {
-                "phpstan": {
-                    "includes": [
-                        "rules.neon"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "PHPStan\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "description": "PHPStan rules for detecting usage of deprecated classes, methods, properties, constants and traits.",
-            "keywords": [
-                "static analysis"
-            ],
-            "support": {
-                "issues": "https://github.com/phpstan/phpstan-deprecation-rules/issues",
-                "source": "https://github.com/phpstan/phpstan-deprecation-rules/tree/2.0.7"
-            },
-            "time": "2026-12-03T16:53:51+00:00",
-            "published-time": "2026-12-03T16:59:31+00:00"
         },
         {
             "name": "phpunit/php-code-coverage",
