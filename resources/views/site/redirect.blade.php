@@ -1,7 +1,7 @@
 @extends('layouts.auth')
 
 @php
-    $siteName = config('app.name', 'Pixelfed');
+    $siteName = config_cache('app.name') ?: 'Pixelfed';
 @endphp
 
 @section('title', __('Leaving :app', ['app' => $siteName]))

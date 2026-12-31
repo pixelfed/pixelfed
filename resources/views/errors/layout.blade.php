@@ -1,5 +1,5 @@
 @php
-    $siteName = config('app.name', 'Pixelfed');
+    $siteName = config_cache('app.name') ?: 'Pixelfed';
 @endphp
 <!doctype html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -148,7 +148,7 @@
     </main>
 
     <footer>
-        <a href="/site/about">{{ __('About') }}</a> &middot; <a href="/site/help">{{ __('Help') }}</a>
+        <a href="/site/about">{{ __('About') }}</a> &middot; <a href="/site/help">{{ __('Help') }}</a> &middot; <a href="https://pixelfed.org" rel="noopener">{{ __('Powered by Pixelfed') }}</a>
     </footer>
 </body>
 </html>

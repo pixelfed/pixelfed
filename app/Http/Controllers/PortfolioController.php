@@ -171,7 +171,7 @@ class PortfolioController extends Controller
                     'background' => '#ffffff',
                     'text' => '#111113',
                     'scheme' => 'light',
-                    'name' => config('app.name', 'Pixelfed'),
+                    'name' => config_cache('app.name') ?: 'Pixelfed',
                 ],
             ], 404);
         }

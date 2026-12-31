@@ -31,6 +31,7 @@ withDefaults(defineProps<{ wide?: boolean }>(), { wide: false })
       <RouterLink to="/site/about" class="hover:text-ink">About</RouterLink>
       <RouterLink to="/site/terms" class="hover:text-ink">Terms</RouterLink>
       <RouterLink to="/site/privacy" class="hover:text-ink">Privacy</RouterLink>
+      <a href="https://pixelfed.org" rel="noopener" class="hover:text-ink">Powered by Pixelfed</a>
     </footer>
   </div>
 </template>

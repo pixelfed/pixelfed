@@ -16,6 +16,6 @@
     <div class="flex flex-col items-center text-center">
         <div class="mb-6 flex size-16 items-center justify-center rounded-2xl bg-screen font-display text-[28px] font-bold" aria-hidden="true">{{ mb_strtoupper(mb_substr($name, 0, 1)) }}</div>
         <x-auth.heading :title="$heading" class="items-center">{{ $body }}</x-auth.heading>
-        <x-auth.button href="/">{{ __('Go to :name', ['name' => config('app.name', 'Pixelfed')]) }}</x-auth.button>
+        <x-auth.button href="/">{{ __('Go to :name', ['name' => config_cache('app.name') ?: 'Pixelfed']) }}</x-auth.button>
     </div>
 @endsection

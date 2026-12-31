@@ -37,6 +37,7 @@
         })();
     </script>
     @vite('resources/css/docs.css')
+    <x-custom-css />
 </head>
 <body class="bg-bg text-ink antialiased">
     <a href="#content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-10 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-bg">{{ __('Skip to content') }}</a>

@@ -12,7 +12,7 @@
     <meta name="robots" content="{{ $meta['robots'] }}">
     @endif
     <link rel="canonical" href="{{ $meta['canonical'] }}">
-    <meta property="og:site_name" content="{{ config('app.name', 'Pixelfed') }}">
+    <meta property="og:site_name" content="{{ config_cache('app.name') ?: 'Pixelfed' }}">
     <meta property="og:type" content="website">
     <meta property="og:title" content="{{ $meta['title'] }}">
     <meta property="og:url" content="{{ $meta['canonical'] }}">
