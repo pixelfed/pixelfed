@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1Dot2;
 use App\Http\Controllers\Api\ApiV1Controller;
 use App\Http\Controllers\Api\V1Dot2\Concerns\ViewsStatuses;
 use App\Http\Controllers\Controller;
+use App\Models\Media;
 use App\Models\QuotePost;
 use App\Models\Status;
 use App\Services\Federation\GatedInteractionService;
@@ -14,8 +15,10 @@ use App\Services\QuotePostService;
 use App\Services\StatusService;
 use App\Services\UserFilterService;
 use App\Support\CursorToken;
+use App\Util\Media\License;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class StatusQuotesController extends Controller
 {
@@ -34,6 +37,7 @@ class StatusQuotesController extends Controller
 
         $this->validate($request, [
             'quoted_status_id' => 'sometimes|nullable|integer|min:1',
+            'license' => ['sometimes', 'nullable', 'integer', Rule::in(License::keys())],
         ]);
 
         if ($request->filled('quoted_status_id')) {
@@ -52,7 +56,28 @@ class StatusQuotesController extends Controller
             $request->attributes->set('pf_quote_target', $quoted);
         }
 
+        $this->applyLicense($request);
+
         return app(ApiV1Controller::class)->statusCreate($request);
+    }
+
+    private function applyLicense(Request $request): void
+    {
+        $ids = array_filter((array) $request->input('media_ids'), 'is_numeric');
+
+        if (! $request->filled('license') || $ids === []) {
+            return;
+        }
+
+        $license = (int) $request->input('license');
+
+        Media::query()
+            ->where('user_id', $request->user()->id)
+            ->whereNull('status_id')
+            ->whereNull('provider')
+            ->notInDirectMessage()
+            ->whereIn('id', $ids)
+            ->update(['license' => $license === License::RESERVED ? null : $license]);
     }
 
     public function approval(Request $request, string $id): JsonResponse
