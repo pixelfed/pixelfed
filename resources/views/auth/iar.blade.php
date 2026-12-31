@@ -1,9 +1,9 @@
 @extends('layouts.auth')
 
-@section('title', __('Join :name', ['name' => config('app.name', 'Pixelfed')]))
+@section('title', __('Join :name', ['name' => config_cache('app.name') ?: 'Pixelfed']))
 
 @section('content')
-    <x-auth.heading :title="__('Join :name', ['name' => config('app.name', 'Pixelfed')])">
+    <x-auth.heading :title="__('Join :name', ['name' => config_cache('app.name') ?: 'Pixelfed'])">
         {{ __("Enter your email and we'll send you a code to continue signing up in the app.") }}
     </x-auth.heading>
 

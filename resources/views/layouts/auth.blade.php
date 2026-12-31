@@ -1,5 +1,5 @@
 @php
-    $siteName = config('app.name', 'Pixelfed');
+    $siteName = config_cache('app.name') ?: 'Pixelfed';
     $locales = \App\Util\Localization\Localization::locales();
     $currentLocale = app()->getLocale();
 @endphp
@@ -33,6 +33,7 @@
         })();
     </script>
     @vite(['resources/css/auth.css', 'resources/js/auth.ts'])
+    <x-custom-css />
 </head>
 <body class="bg-bg sm:bg-tile">
     <div class="flex min-h-dvh flex-col items-center px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
@@ -62,6 +63,7 @@
             <a href="/site/about" class="hover:text-ink">{{ __('About') }}</a>
             <a href="{{ route('site.terms') }}" class="hover:text-ink">{{ __('Terms') }}</a>
             <a href="{{ route('site.privacy') }}" class="hover:text-ink">{{ __('Privacy') }}</a>
+            <a href="https://pixelfed.org" rel="noopener" class="hover:text-ink">{{ __('Powered by Pixelfed') }}</a>
             @if (count($locales) > 1)
                 <label class="relative inline-flex items-center gap-1.5 hover:text-ink">
                     <span class="sr-only">{{ __('Language') }}</span>

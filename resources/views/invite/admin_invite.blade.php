@@ -20,7 +20,7 @@
                 <x-auth.icon name="alert-circle-outline" class="size-8" />
             </span>
             <x-auth.heading :title="$problem[0]" class="items-center">{{ $problem[1] }}</x-auth.heading>
-            <x-auth.button href="/">{{ __('Go to :name', ['name' => config('app.name', 'Pixelfed')]) }}</x-auth.button>
+            <x-auth.button href="/">{{ __('Go to :name', ['name' => config_cache('app.name') ?: 'Pixelfed']) }}</x-auth.button>
         </div>
     @else
         <x-auth.heading :title="$heading">

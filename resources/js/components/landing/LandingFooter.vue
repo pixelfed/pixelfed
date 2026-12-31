@@ -17,6 +17,7 @@ const { t } = useI18n()
       <RouterLink :to="{ name: 'terms' }">{{ t('web.navmenu.terms') }}</RouterLink>
       <RouterLink :to="{ name: 'privacy' }">{{ t('web.navmenu.privacy') }}</RouterLink>
       <a href="/site/language">{{ t('web.navmenu.language') }}</a>
+      <a href="https://pixelfed.org" rel="noopener">Powered by Pixelfed</a>
     </nav>
   </footer>
 </template>

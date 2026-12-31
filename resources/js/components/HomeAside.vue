@@ -59,6 +59,7 @@ const menuOpen = ref(false)
       <RouterLink :to="{ name: 'terms' }">Terms</RouterLink>
       <RouterLink :to="{ name: 'privacy' }">Privacy</RouterLink>
       <a href="/site/language">Language</a>
+      <a href="https://pixelfed.org" rel="noopener">Powered by Pixelfed</a>
     </nav>
   </div>
 </template>
