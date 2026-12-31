@@ -129,7 +129,8 @@ class YearReviewBuilder
             ->orderBy('created_at')
             ->orderBy('id')
             ->toBase()
-            ->get(['id', 'scope', 'is_nsfw', 'place_id', 'likes_count', 'reply_count', 'created_at'])
+            ->selectRaw('/*+ NO_INDEX_MERGE(statuses) */ id, scope, is_nsfw, place_id, likes_count, reply_count, created_at')
+            ->get()
             ->each(function (object $post) use ($app) {
                 $at = Carbon::parse($post->created_at, $app)->setTimezone($this->review->timezone);
                 $post->month = $at->month;

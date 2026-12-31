@@ -128,6 +128,11 @@ class DiscoverPersonalService
     {
         $now ??= Carbon::now();
         $lists = DiscoverRankingService::lists();
+
+        if ($lists['built_at'] === 0) {
+            return self::cached($profileId) ?? ['built_at' => 0, 'signals' => 0, 'ids' => []];
+        }
+
         $signals = self::signals($profileId, self::since($profileId, $now), $now);
         $hidden = self::hiddenTags($profileId);
         $learned = count($signals) >= self::MIN_SIGNALS;
