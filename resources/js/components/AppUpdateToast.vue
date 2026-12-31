@@ -28,7 +28,7 @@ const update = useAppUpdate()
         </span>
         <button
           type="button"
-          class="inline-flex h-9 shrink-0 items-center rounded-full bg-ink px-4 text-small font-semibold text-bg"
+          class="inline-flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-small font-semibold text-on-primary"
           data-app-update-refresh
           @click="update.refresh"
         >

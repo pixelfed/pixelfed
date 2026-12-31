@@ -72,7 +72,7 @@ watch(
       <div class="flex w-full max-w-[560px] flex-col items-center gap-2.5">
         <button
           type="button"
-          class="h-12 w-full rounded-full bg-ink text-[15px] font-semibold text-bg"
+          class="h-12 w-full rounded-full bg-primary text-[15px] font-semibold text-on-primary"
           data-welcome-continue
           @click="finish"
         >

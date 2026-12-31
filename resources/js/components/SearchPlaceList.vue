@@ -44,7 +44,7 @@ const searchable = computed(() => props.query.trim().length >= 2 && !/^[@#]|^htt
               <span class="min-w-0 font-semibold [overflow-wrap:anywhere]">{{ place.name }}</span>
               <span
                 v-if="place.pending"
-                class="shrink-0 rounded-full bg-ink px-2 py-0.5 text-[11px] leading-4 font-semibold text-bg"
+                class="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] leading-4 font-semibold text-on-primary"
               >
                 Waiting for review
               </span>

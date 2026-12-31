@@ -146,7 +146,7 @@ watch(form, () => {
           <span v-if="saved" class="text-small text-mute" role="status">Email updated.</span>
           <button
             type="submit"
-            class="inline-flex items-center justify-center rounded-full bg-ink font-semibold text-bg disabled:opacity-40"
+            class="inline-flex items-center justify-center rounded-full bg-primary font-semibold text-on-primary disabled:opacity-40"
             :class="isDock ? 'h-[52px] w-full text-[16px]' : 'h-touch px-7 text-[15px]'"
             :disabled="!canSave"
           >

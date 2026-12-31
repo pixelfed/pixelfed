@@ -32,7 +32,7 @@ const model = defineModel<T | null>({ required: true })
       </span>
       <span
         aria-hidden="true"
-        class="flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-edge peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg"
+        class="flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-edge peer-checked:border-primary peer-checked:bg-primary peer-checked:text-on-primary"
       >
         <AppIcon v-if="model === option.value" name="checkmark" :size="14" />
       </span>

@@ -102,7 +102,7 @@ watch(
         :tabindex="name === active ? 0 : -1"
         :title="`#${name}`"
         class="inline-flex h-[34px] max-w-60 shrink-0 items-center rounded-full px-3.5 text-[14px] font-semibold"
-        :class="name === active ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+        :class="name === active ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-hover'"
         @click="emit('select', name)"
       >
         <span class="truncate">#{{ name }}</span>

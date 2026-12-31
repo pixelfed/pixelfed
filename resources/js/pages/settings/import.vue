@@ -309,7 +309,7 @@ function thumb(status: Status): string | null {
         class="h-2 overflow-hidden rounded-full bg-tile"
       >
         <span
-          class="block h-full rounded-full bg-ink transition-[width] motion-reduce:transition-none"
+          class="block h-full rounded-full bg-primary transition-[width] motion-reduce:transition-none"
           :style="{ width: `${progressPercent}%` }"
         />
       </div>

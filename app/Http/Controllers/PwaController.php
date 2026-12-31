@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\BrandingService;
 use App\Services\PwaService;
 use App\Services\WebUiMeta;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +22,7 @@ class PwaController extends Controller
 
     public function offline(): Response
     {
-        return response()->view('pwa.offline', ['name' => WebUiMeta::siteName()])
+        return response()->view('pwa.offline', ['name' => WebUiMeta::siteName(), 'themeColors' => BrandingService::themeColors(), 'logo' => BrandingService::offlineLogo()])
             ->header('Cache-Control', 'no-cache');
     }
 

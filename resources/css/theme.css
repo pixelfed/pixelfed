@@ -26,6 +26,9 @@
   --color-edge: #d2d2d7;
   --color-accent: #0066cc;
   --color-on-accent: #ffffff;
+  --color-primary: #111113;
+  --color-on-primary: #ffffff;
+  --color-primary-edge: transparent;
   --color-like: #ef4444;
   --color-ok: #1a7f37;
   --color-ok-ink: #16703a;
@@ -96,6 +99,8 @@
   --color-edge: #48484a;
   --color-accent: #4da3ff;
   --color-on-accent: #0b0b0c;
+  --color-primary: #f5f5f7;
+  --color-on-primary: #0b0b0c;
   --color-like: #ef4444;
   --color-ok: #3fb950;
   --color-ok-ink: #3fb950;

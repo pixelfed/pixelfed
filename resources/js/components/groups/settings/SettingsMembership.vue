@@ -121,7 +121,7 @@ function submit() {
         <span
           aria-hidden="true"
           class="size-5 shrink-0 rounded-full"
-          :class="membership === option.value ? 'border-[6px] border-ink' : 'border-[1.5px] border-edge'"
+          :class="membership === option.value ? 'border-[6px] border-primary' : 'border-[1.5px] border-edge'"
         />
         <AppIcon :name="membershipIcon(option.value)" :size="22" class="text-ink-soft" />
         <span class="flex min-w-0 flex-col leading-[1.3]">

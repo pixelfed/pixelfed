@@ -2,9 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { attachKlipy, type KlipyItem } from '@/api/klipy'
-import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
@@ -599,7 +599,7 @@ const arrow =
       class="fixed inset-0 z-50 flex items-center justify-center gap-6 bg-[#0b0b0c] text-white outline-none sm:p-6"
     >
       <span class="absolute top-3.5 left-[22px] hidden size-nav-item items-center justify-center sm:flex">
-        <img :src="markUrl" alt="" class="size-8 invert" />
+        <BrandLogo surface="dark" class="size-8" />
       </span>
       <button
         type="button"

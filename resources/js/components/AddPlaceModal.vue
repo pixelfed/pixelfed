@@ -264,7 +264,7 @@ function submit() {
               name="add-place-spot"
               value="area"
               :checked="spot === 'area'"
-              class="mt-1 accent-ink"
+              class="mt-1 accent-primary"
               @change="useArea"
             />
             <span class="flex flex-col">
@@ -283,7 +283,7 @@ function submit() {
               value="here"
               :checked="spot === 'here'"
               :disabled="!country"
-              class="mt-1 accent-ink"
+              class="mt-1 accent-primary"
               @change="useHere"
             />
             <span class="flex flex-col">

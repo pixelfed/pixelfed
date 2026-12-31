@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import AdminSwitchRow from '@/components/admin/AdminSwitchRow.vue'
-import SettingsBanner from '@/components/admin/SettingsBanner.vue'
 import { useSettingsForm } from '@/composables/useSettingsForm'
 
-const { data, form, showNotice } = useSettingsForm()
+const { form } = useSettingsForm()
 </script>
 
 <template>
   <section aria-labelledby="settings-title" class="flex flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-    <SettingsBanner :banner="data.banner" @notice="showNotice" />
     <div class="flex flex-col">
       <AdminSwitchRow
         v-model="form.appearance.static_header"

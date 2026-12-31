@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
-import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import CountBadge from '@/components/CountBadge.vue'
 import FeedSwitcher from '@/components/FeedSwitcher.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
@@ -10,11 +10,15 @@ import { useHeaderBack } from '@/composables/useHeaderBack'
 import { useLinkedAccounts } from '@/composables/useLinkedAccounts'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { useUnreadCounts } from '@/composables/useUnreadCounts'
+import { useWideLogo } from '@/composables/useWideLogo'
+import { brand } from '@/lib/brand'
+import { NAV_LABELS } from '@/lib/navigation'
 import { badgeLabel } from '@/utils/format'
 
 withDefaults(defineProps<{ more?: boolean }>(), { more: false })
 
 const route = useRoute()
+const wide = useWideLogo('bar')
 const { config } = useSiteConfig()
 const menuOpen = ref(false)
 const { othersUnread } = useLinkedAccounts()
@@ -60,8 +64,25 @@ onBeforeUnmount(() => {
   </template>
 
   <template v-else>
-    <RouterLink to="/" aria-label="Pixelfed home" class="-ml-[7px] flex size-touch items-center justify-center">
-      <img :src="markUrl" alt="" class="size-[30px] dark:invert" />
+    <RouterLink
+      to="/"
+      :aria-label="NAV_LABELS.pixelfedHome"
+      class="flex h-touch min-w-touch items-center gap-2 font-display text-[19px] font-bold tracking-[-0.03em]"
+    >
+      <img
+        v-if="wide"
+        :src="wide.src"
+        :width="wide.width"
+        :height="wide.height"
+        alt=""
+        class="h-7 w-auto max-w-28 object-contain object-left sm:max-w-44"
+      />
+      <template v-else>
+        <BrandLogo surface="bar" class="size-[30px]" />
+        <span class="max-w-28 truncate sm:max-w-44" :class="brand.logo === 'none' ? '' : 'hidden sm:block'">
+          {{ brand.name }}
+        </span>
+      </template>
     </RouterLink>
 
     <FeedSwitcher v-if="isHome" size="sm" align="center" />

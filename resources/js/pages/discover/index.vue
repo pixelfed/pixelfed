@@ -291,7 +291,7 @@ async function copy(status: Status) {
           class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 font-semibold whitespace-nowrap"
           :class="[
             isDock ? 'h-[34px] text-[13px]' : 'h-9 text-[14px]',
-            feed === chip.value ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen',
+            feed === chip.value ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-screen',
           ]"
           :data-feed="chip.value"
           @click="pick(chip.value)"
@@ -322,7 +322,7 @@ async function copy(status: Status) {
       <p class="text-[15px] text-pretty text-mute">A curated feed of posts you might have missed on {{ server }}.</p>
       <a
         :href="loginUrl(route.fullPath)"
-        class="mt-2 inline-flex h-11 items-center rounded-full bg-ink px-6 text-[15px] font-semibold text-bg"
+        class="mt-2 inline-flex h-11 items-center rounded-full bg-primary px-6 text-[15px] font-semibold text-on-primary"
       >
         Log in
       </a>

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\HasSnowflakePrimary;
+use App\Services\BrandingService;
 use App\Services\FollowerService;
 use App\Util\Lexer\PrettyNumber;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -352,7 +353,7 @@ class Profile extends Model
             return url(Storage::url($path));
         });
 
-        return $url;
+        return BrandingService::avatar($url);
     }
 
     // deprecated

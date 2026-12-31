@@ -261,7 +261,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               type="button"
               :aria-pressed="show === option"
               class="inline-flex h-9 items-center rounded-full px-3.5 text-caption font-semibold"
-              :class="show === option ? 'bg-ink text-bg' : 'border border-edge text-ink-soft'"
+              :class="show === option ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft'"
               @click="((show = option), (page = 1))"
             >
               {{ option === 'active' ? 'Working' : 'All' }}

@@ -180,7 +180,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
           type="button"
           :aria-pressed="range === r.key"
           class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
-          :class="range === r.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+          :class="range === r.key ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
           @click="pickRange(r.key)"
         >
           {{ r.label }}

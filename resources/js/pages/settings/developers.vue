@@ -351,7 +351,7 @@ const showTokens = computed(() => tokensEnabled.value || (tokens.data.value?.len
         >
           <input
             type="checkbox"
-            class="mt-0.5 size-[18px] shrink-0 cursor-pointer accent-ink"
+            class="mt-0.5 size-[18px] shrink-0 cursor-pointer accent-primary"
             :checked="tokenForm.scopes.includes(scope.id)"
             @change="toggleScope(scope.id, ($event.target as HTMLInputElement).checked)"
           />

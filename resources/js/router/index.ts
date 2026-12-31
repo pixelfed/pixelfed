@@ -746,7 +746,7 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Server', adminArea: 'servers', adminNav: 'servers' },
       },
       {
-        path: 'settings/:section(general|landing|appearance|registration|media|federation|moderation|email|storage|advanced)?',
+        path: 'settings/:section(general|landing|branding|appearance|registration|media|federation|moderation|email|storage|advanced)?',
         name: 'adminSettings',
         component: () => import('@/pages/admin/settings.vue'),
         meta: { title: 'Settings', adminArea: 'settings' },

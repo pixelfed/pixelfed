@@ -254,7 +254,7 @@ onBeforeUnmount(() => {
 
           <button
             type="button"
-            class="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-bg disabled:opacity-40"
+            class="inline-flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-primary text-[15px] font-semibold text-on-primary disabled:opacity-40"
             :disabled="!oembed.isSuccess.value"
             data-embed-copy
             @click="copy"

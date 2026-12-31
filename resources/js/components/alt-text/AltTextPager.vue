@@ -40,7 +40,7 @@ async function go(by: number) {
         <button
           type="button"
           class="flex size-touch items-center justify-center rounded-full disabled:text-mute"
-          :class="queue.cleared && !last ? 'bg-ink text-bg' : 'bg-tile'"
+          :class="queue.cleared && !last ? 'bg-primary text-on-primary' : 'bg-tile'"
           :disabled="last"
           :aria-label="t('webui.alt_text.next_page')"
           @click="go(1)"
@@ -64,7 +64,7 @@ async function go(by: number) {
       <button
         type="button"
         class="min-h-touch rounded-full px-5 font-semibold disabled:text-mute"
-        :class="queue.cleared && !last ? 'bg-ink text-bg' : 'bg-tile'"
+        :class="queue.cleared && !last ? 'bg-primary text-on-primary' : 'bg-tile'"
         :disabled="last"
         @click="go(1)"
       >

@@ -23,6 +23,7 @@ const { labels } = useNavLabels()
     <nav
       aria-label="Main"
       data-vt-nav
+      data-brand-bar
       class="sticky top-0 z-30 flex h-dvh shrink-0 flex-col items-center justify-between gap-2 border-r border-line py-3.5"
       :class="labels ? 'w-max min-w-nav-rail' : 'w-rail'"
     >

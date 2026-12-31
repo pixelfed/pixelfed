@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1Dot2\Admin\AppealsController as AdminAppealsV1Dot
 use App\Http\Controllers\Api\V1Dot2\Admin\AppsController as AdminAppsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\AutospamController as AdminAutospamV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\BlockedMediaController as AdminBlockedMediaV1Dot2Controller;
+use App\Http\Controllers\Api\V1Dot2\Admin\BrandingController as AdminBrandingV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\DeliveryController as AdminDeliveryV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\DiagnosticsController as AdminDiagnosticsV1Dot2Controller;
 use App\Http\Controllers\Api\V1Dot2\Admin\DirectoryController as AdminDirectoryV1Dot2Controller;
@@ -147,6 +148,7 @@ use App\Http\Controllers\Stories\StoryPollController;
 use App\Http\Controllers\StoryController;
 use App\Http\Controllers\UserAppSettingsController;
 use App\Http\Middleware\QuotesApi;
+use App\Services\BrandImageService;
 use App\Services\Klipy\KlipyService;
 
 $middleware = ['auth:sanctum,api'];
@@ -846,6 +848,12 @@ Route::prefix('api')->group(function () use ($middleware) {
             Route::post('settings/test-email', [AdminSettingsV1Dot2Controller::class, 'testEmail'])->middleware('throttle:5,1');
             Route::post('settings/banner', [AdminSettingsV1Dot2Controller::class, 'banner'])->middleware('throttle:20,1');
             Route::delete('settings/banner', [AdminSettingsV1Dot2Controller::class, 'removeBanner'])->middleware('throttle:20,1');
+            Route::get('settings/branding/preview', [AdminBrandingV1Dot2Controller::class, 'preview'])->middleware('throttle:120,1');
+            Route::post('settings/branding/images/{slot}', [AdminBrandingV1Dot2Controller::class, 'upload'])->middleware('throttle:60,1')->whereIn('slot', array_keys(BrandImageService::SLOTS));
+            Route::delete('settings/branding/images/{slot}', [AdminBrandingV1Dot2Controller::class, 'remove'])->middleware('throttle:60,1')->whereIn('slot', array_keys(BrandImageService::SLOTS));
+            Route::post('settings/branding/cloud/check', [AdminBrandingV1Dot2Controller::class, 'checkCloud'])->middleware('throttle:20,1');
+            Route::post('settings/branding/cloud/{slot}', [AdminBrandingV1Dot2Controller::class, 'copyToCloud'])->middleware('throttle:60,1')->whereIn('slot', array_keys(BrandImageService::SLOTS));
+            Route::put('settings/branding/cloud', [AdminBrandingV1Dot2Controller::class, 'cloud'])->middleware('throttle:20,1');
             Route::get('settings/translation', [AdminTranslationModelsV1Dot2Controller::class, 'show']);
             Route::delete('settings/translation', [AdminTranslationModelsV1Dot2Controller::class, 'destroy'])->middleware('throttle:10,1');
             Route::get('landing/creators', [AdminLandingV1Dot2Controller::class, 'creators']);

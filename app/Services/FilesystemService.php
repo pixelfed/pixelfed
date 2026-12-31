@@ -14,12 +14,13 @@ class FilesystemService
 {
     const VERIFY_FILE_NAME = 'cfstest.txt';
 
-    public static function getVerifyCredentials($key, $secret, $region, $bucket, $endpoint)
+    public static function getVerifyCredentials($key, $secret, $region, $bucket, $endpoint, $pathStyle = false)
     {
         $client = new S3Client([
             'version' => 'latest',
             'region' => $region,
             'endpoint' => $endpoint,
+            'use_path_style_endpoint' => (bool) $pathStyle,
             'credentials' => [
                 'key' => $key,
                 'secret' => $secret,

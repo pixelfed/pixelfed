@@ -46,7 +46,7 @@ const base = computed(() => [
   props.block ? 'w-full' : '',
 ])
 const outline = computed(() => [...base.value, 'border-[1.5px] border-ink'])
-const solid = computed(() => [...base.value, 'bg-ink text-bg'])
+const solid = computed(() => [...base.value, 'bg-primary text-on-primary'])
 const joinLabel = computed(() => {
   if (isPrivate.value) {
     return props.size === 'sm' ? 'Request' : 'Request to join'

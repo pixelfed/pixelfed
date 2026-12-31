@@ -231,7 +231,9 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', refreshSta
         type="url"
         class="h-9 min-w-0 flex-1 rounded-[10px] border border-edge bg-surface px-3 text-[14px] outline-none focus-visible:border-ink"
       />
-      <button type="submit" class="h-9 rounded-full bg-ink px-4 text-small font-semibold text-bg">Add link</button>
+      <button type="submit" class="h-9 rounded-full bg-primary px-4 text-small font-semibold text-on-primary">
+        Add link
+      </button>
       <button type="button" class="h-9 rounded-full px-3 text-small font-semibold" @click="linking = false">
         Cancel
       </button>

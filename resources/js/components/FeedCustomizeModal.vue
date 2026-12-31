@@ -150,7 +150,7 @@ const storiesEnabled = computed(() => config.value?.features?.stories === true)
                   role="radio"
                   :aria-checked="settings.density === option.key"
                   class="flex h-9 flex-1 basis-0 items-center justify-center rounded-full text-small font-semibold"
-                  :class="settings.density === option.key ? 'bg-ink text-bg' : ''"
+                  :class="settings.density === option.key ? 'bg-primary text-on-primary' : ''"
                   @click="update({ density: option.key })"
                 >
                   {{ option.label }}
@@ -167,7 +167,7 @@ const storiesEnabled = computed(() => config.value?.features?.stories === true)
                   role="radio"
                   :aria-checked="fit === option.key"
                   class="flex h-9 flex-1 basis-0 items-center justify-center rounded-full text-small font-semibold"
-                  :class="fit === option.key ? 'bg-ink text-bg' : ''"
+                  :class="fit === option.key ? 'bg-primary text-on-primary' : ''"
                   @click="setFit(option.key)"
                 >
                   {{ option.label }}
@@ -184,7 +184,7 @@ const storiesEnabled = computed(() => config.value?.features?.stories === true)
                   role="radio"
                   :aria-checked="settings.corners === option.key"
                   class="flex h-9 flex-1 basis-0 items-center justify-center rounded-full text-small font-semibold"
-                  :class="settings.corners === option.key ? 'bg-ink text-bg' : ''"
+                  :class="settings.corners === option.key ? 'bg-primary text-on-primary' : ''"
                   @click="update({ corners: option.key })"
                 >
                   {{ option.label }}

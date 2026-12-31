@@ -441,7 +441,7 @@ onBeforeUnmount(() => {
           type="button"
           :aria-pressed="chip.active"
           class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
-          :class="chip.active ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+          :class="chip.active ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
           @click="setQuery({ ...chip.patch, page: null, id: null })"
         >
           {{ chip.label }}
@@ -613,7 +613,7 @@ onBeforeUnmount(() => {
               <button
                 v-if="selected.local"
                 type="submit"
-                class="h-11 flex-1 rounded-full bg-ink font-semibold text-bg disabled:opacity-40"
+                class="h-11 flex-1 rounded-full bg-primary font-semibold text-on-primary disabled:opacity-40"
                 :disabled="!dirty || update.isPending.value"
               >
                 {{ update.isPending.value ? 'Saving' : 'Save' }}
@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
               <button
                 v-else
                 type="button"
-                class="h-11 flex-1 rounded-full bg-ink font-semibold text-bg disabled:opacity-40"
+                class="h-11 flex-1 rounded-full bg-primary font-semibold text-on-primary disabled:opacity-40"
                 :disabled="copy.isPending.value"
                 @click="copyHere"
               >

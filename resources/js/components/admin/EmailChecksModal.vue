@@ -94,7 +94,7 @@ function bringBack() {
             </button>
             <button
               type="button"
-              class="h-9 rounded-full bg-ink px-4 text-caption font-semibold text-bg disabled:opacity-40"
+              class="h-9 rounded-full bg-primary px-4 text-caption font-semibold text-on-primary disabled:opacity-40"
               :aria-label="`Verify @${row.username}`"
               :disabled="busy !== null"
               @click="act(row, 'verify')"

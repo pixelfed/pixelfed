@@ -12,19 +12,22 @@ import {
   fetchSettings,
   fetchSitePages,
   previewLanding,
-  removeServerBanner,
+  previewBrandColor,
+  removeBrandImage,
   resetSitePage,
   saveAppSettings,
   saveSitePage,
   searchLandingCreators,
   sendTestEmail,
+  setBrandCloud,
   updateNewsroomPost,
   updateNewsroomStyle,
   updateSettings,
-  uploadServerBanner,
+  uploadBrandImage,
 } from '@/api/admin'
 import { fetchLanding } from '@/api/instance'
 import { keys } from '@/api/keys'
+import { applyBrand } from '@/lib/brand'
 import type { LandingDraft } from '@/lib/landingLayouts'
 import type {
   AdminApp,
@@ -33,6 +36,8 @@ import type {
   AdminAppSettings,
   AdminAppsPage,
   AdminSettings,
+  BrandSlot,
+  BrandUpdate,
   AdminSitePage,
   NewsroomAction,
   NewsroomInput,
@@ -56,32 +61,53 @@ export function useSaveSettings() {
     mutationFn: updateSettings,
     onSuccess: (settings) => {
       queryClient.setQueryData(keys.adminSettings(), settings)
+      applyBrand(settings.brand.page, settings.brand.css)
       void queryClient.invalidateQueries({ queryKey: keys.adminSession() })
       void queryClient.invalidateQueries({ queryKey: keys.adminOverview(), refetchType: 'none' })
     },
   })
 }
 
-function bannerMutation<T>(fn: (input: T) => Promise<{ banner: string | null }>) {
+function brandMutation<T>(fn: (input: T) => Promise<BrandUpdate>) {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: fn,
-    onSuccess: ({ banner }) => {
-      queryClient.setQueryData<AdminSettings>(keys.adminSettings(), (data) => (data ? { ...data, banner } : data))
-      void queryClient.invalidateQueries({ queryKey: keys.adminDirectory() })
-      void queryClient.invalidateQueries({ queryKey: keys.instance() })
-      void queryClient.invalidateQueries({ queryKey: keys.landing() })
+    onSuccess: ({ brand, banner }) => {
+      applyBrand(brand.page, brand.css)
+      if (queryClient.getQueryData<AdminSettings>(keys.adminSettings())?.banner !== banner) {
+        void queryClient.invalidateQueries({ queryKey: keys.adminDirectory() })
+        void queryClient.invalidateQueries({ queryKey: keys.instance() })
+        void queryClient.invalidateQueries({ queryKey: keys.landing() })
+      }
+      queryClient.setQueryData<AdminSettings>(keys.adminSettings(), (data) =>
+        data ? { ...data, brand, banner } : data,
+      )
     },
   })
 }
 
-export function useUploadServerBanner() {
-  return bannerMutation(uploadServerBanner)
+export function useUploadBrandImage() {
+  return brandMutation((input: { slot: BrandSlot; file: File; key?: string }) =>
+    uploadBrandImage(input.slot, input.file, input.key),
+  )
 }
 
-export function useRemoveServerBanner() {
-  return bannerMutation((_input: void) => removeServerBanner())
+export function useRemoveBrandImage() {
+  return brandMutation(removeBrandImage)
+}
+
+export function useBrandCloud() {
+  return brandMutation(setBrandCloud)
+}
+
+export function useBrandColor(color: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.adminBrandColor(toValue(color))),
+    queryFn: () => previewBrandColor(toValue(color)),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  })
 }
 
 export function useLandingCreatorSearch(q: MaybeRefOrGetter<string>) {

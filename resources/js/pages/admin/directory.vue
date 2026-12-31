@@ -332,7 +332,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           <div v-else class="h-[150px] bg-[#9fb4c7]" />
           <div class="flex flex-col gap-3 px-6 pb-6">
             <span
-              class="-mt-8 flex size-16 items-center justify-center rounded-full border-4 border-surface bg-ink font-display text-[28px] font-extrabold text-bg"
+              class="-mt-8 flex size-16 items-center justify-center rounded-full border-4 border-surface bg-primary font-display text-[28px] font-extrabold text-on-primary"
               aria-hidden="true"
             >
               {{ data.domain.charAt(0).toUpperCase() }}
@@ -365,7 +365,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               />
             </div>
             <span
-              class="inline-flex h-10 items-center self-start rounded-full bg-ink px-5 text-small font-semibold text-bg"
+              class="inline-flex h-10 items-center self-start rounded-full bg-primary px-5 text-small font-semibold text-on-primary"
             >
               {{ signups?.join }}
             </span>
@@ -448,7 +448,9 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                   :disabled="!form.topics.includes(topic) && form.topics.length >= (options?.max_topics ?? 3)"
                   class="inline-flex h-[38px] items-center rounded-full px-4 text-small font-semibold disabled:opacity-40"
                   :class="
-                    form.topics.includes(topic) ? 'bg-ink text-bg' : 'border border-edge bg-surface text-ink-soft'
+                    form.topics.includes(topic)
+                      ? 'bg-primary text-on-primary'
+                      : 'border border-edge bg-surface text-ink-soft'
                   "
                   @click="toggleTopic(topic)"
                 >
@@ -542,12 +544,12 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                 <span class="font-semibold">Banner</span>
                 <span class="text-small text-mute">
                   {{ data.banner ? "Your server's banner image." : 'No banner image yet.' }} Change it in Settings under
-                  Appearance.
+                  Branding.
                 </span>
               </span>
               <RouterLink
                 v-if="can('settings')"
-                :to="{ name: 'adminSettings', params: { section: 'appearance' } }"
+                :to="{ name: 'adminSettings', params: { section: 'branding' } }"
                 class="inline-flex h-10 items-center rounded-full bg-tile px-4 text-small font-semibold"
               >
                 Open settings
@@ -612,7 +614,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
                   Third party services like captchas are fine on specific pages, if your privacy policy names them.
                 </span>
                 <label class="flex items-center gap-3 font-semibold">
-                  <input v-model="form.privacy_pledge" type="checkbox" class="size-[18px] accent-ink" />
+                  <input v-model="form.privacy_pledge" type="checkbox" class="size-[18px] accent-primary" />
                   I agree to uphold the privacy pledge
                 </label>
               </div>

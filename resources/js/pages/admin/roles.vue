@@ -138,7 +138,7 @@ function select(id: string) {
 }
 
 function cardClass(id: string): string {
-  return id === selectedId.value ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'
+  return id === selectedId.value ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-screen'
 }
 
 function toggleCapability(capability: MemberCapability, value: boolean) {
@@ -448,7 +448,7 @@ function confirmDelete() {
             />
             <button
               type="submit"
-              class="inline-flex h-10 items-center rounded-full bg-ink px-4 text-body font-semibold text-bg disabled:opacity-40"
+              class="inline-flex h-10 items-center rounded-full bg-primary px-4 text-body font-semibold text-on-primary disabled:opacity-40"
               :disabled="!username.trim() || addMember.isPending.value"
             >
               {{ addMember.isPending.value ? 'Adding' : 'Add' }}

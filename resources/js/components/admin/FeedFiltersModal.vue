@@ -88,7 +88,7 @@ function unfilter(filter: FeedFilter) {
             <span v-if="error" class="flex-1 text-caption text-like" role="alert">{{ error }}</span>
             <button
               type="submit"
-              class="ml-auto h-10 rounded-full bg-ink px-5 text-small font-semibold text-bg disabled:opacity-40"
+              class="ml-auto h-10 rounded-full bg-primary px-5 text-small font-semibold text-on-primary disabled:opacity-40"
               :disabled="!account.trim() || create.isPending.value"
             >
               {{ create.isPending.value ? 'Filtering' : 'Filter quietly' }}

@@ -10,6 +10,7 @@ import {
 } from 'vue-router'
 import AdvancedSettings from '@/components/admin/settings/AdvancedSettings.vue'
 import AppearanceSettings from '@/components/admin/settings/AppearanceSettings.vue'
+import BrandingSettings from '@/components/admin/settings/BrandingSettings.vue'
 import EmailSettings from '@/components/admin/settings/EmailSettings.vue'
 import FederationSettings from '@/components/admin/settings/FederationSettings.vue'
 import GeneralSettings from '@/components/admin/settings/GeneralSettings.vue'
@@ -32,6 +33,7 @@ import { primaryButton, secondaryButton, textButton } from '@/utils/form'
 const PAGES: Record<SettingsSection, Component> = {
   general: GeneralSettings,
   landing: LandingSettings,
+  branding: BrandingSettings,
   appearance: AppearanceSettings,
   registration: RegistrationSettings,
   media: MediaSettings,
@@ -74,8 +76,32 @@ function clone<T>(value: T): T {
 }
 
 function pick(value: AdminSettings): SettingsForm {
-  const { general, appearance, landing, registration, media, federation, moderation, emails, storage, advanced } = value
-  return clone({ general, appearance, landing, registration, media, federation, moderation, emails, storage, advanced })
+  const {
+    general,
+    branding,
+    appearance,
+    landing,
+    registration,
+    media,
+    federation,
+    moderation,
+    emails,
+    storage,
+    advanced,
+  } = value
+  return clone({
+    general,
+    branding,
+    appearance,
+    landing,
+    registration,
+    media,
+    federation,
+    moderation,
+    emails,
+    storage,
+    advanced,
+  })
 }
 
 const changes = computed<SettingsUpdate>(() => {
@@ -87,6 +113,7 @@ const changes = computed<SettingsUpdate>(() => {
   const out: SettingsUpdate = {}
   for (const key of [
     'general',
+    'branding',
     'appearance',
     'landing',
     'registration',
@@ -111,7 +138,9 @@ const changes = computed<SettingsUpdate>(() => {
     storage.enforce_limit = f.storage.enforce_limit
     storage.max_account_size = f.storage.max_account_size
   }
-  if (JSON.stringify(f.storage.cloud) !== JSON.stringify(b.storage.cloud)) {
+  if (f.storage.source !== b.storage.source) {
+    storage.source = f.storage.source
+  } else if (JSON.stringify(f.storage.cloud) !== JSON.stringify(b.storage.cloud)) {
     storage.cloud = clone(f.storage.cloud)
   }
   if (Object.keys(storage).length) {
@@ -121,6 +150,17 @@ const changes = computed<SettingsUpdate>(() => {
 })
 
 const dirty = computed(() => Object.keys(changes.value).length > 0)
+
+const isPixelfed = computed(() => {
+  const look = form.value?.branding
+  return look?.logo === 'mark' && look.color === '#111113' && look.level === 'buttons'
+})
+
+function resetBranding() {
+  if (form.value) {
+    Object.assign(form.value.branding, { logo: 'mark', color: '#111113', level: 'buttons' })
+  }
+}
 
 const problems = computed(() => {
   const f = form.value
@@ -309,6 +349,14 @@ onBeforeUnmount(() => {
           <p class="text-body-lg text-ink-soft">{{ current.hint(appConfig.domain) }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5 max-sm:hidden">
+          <button
+            v-if="current.key === 'branding' && form && !isPixelfed"
+            type="button"
+            class="inline-flex h-touch items-center rounded-full bg-tile px-[18px] text-[15px] font-semibold hover:bg-hover"
+            @click="resetBranding"
+          >
+            Reset to Pixelfed
+          </button>
           <button type="button" :class="secondaryButton" :disabled="!dirty || save.isPending.value" @click="discard">
             Discard
           </button>

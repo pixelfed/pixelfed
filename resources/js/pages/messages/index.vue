@@ -135,7 +135,7 @@ function onStarted(id: string) {
         <button
           v-if="!emptyPane"
           type="button"
-          class="inline-flex h-touch items-center justify-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+          class="inline-flex h-touch items-center justify-center rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
           @click="composing = true"
         >
           New message

@@ -171,7 +171,7 @@ useInfiniteScroll(
         <button
           type="button"
           aria-label="New message"
-          class="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-ink text-bg"
+          class="flex size-[52px] shrink-0 items-center justify-center rounded-full bg-primary text-on-primary"
           @click="emit('compose')"
         >
           <AppIcon name="create-outline" :size="22" />
@@ -193,7 +193,7 @@ useInfiniteScroll(
         :aria-current="inbox === tab.key ? 'page' : undefined"
         class="inline-flex h-9 items-center gap-2 rounded-full text-[14px] font-semibold"
         :class="[
-          inbox === tab.key ? 'bg-ink text-bg' : 'bg-tile text-ink hover:bg-hover',
+          inbox === tab.key ? 'bg-primary text-on-primary' : 'bg-tile text-ink hover:bg-hover',
           tab.count ? 'pr-2 pl-4' : 'px-4',
         ]"
       >

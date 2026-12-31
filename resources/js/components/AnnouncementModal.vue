@@ -114,7 +114,7 @@ function choose(index: number) {
           class="inline-flex shrink-0 items-center justify-center rounded-full text-[15px] font-semibold transition-transform disabled:opacity-60 motion-reduce:transition-none"
           :class="
             button.style === 'primary'
-              ? 'h-12 bg-ink text-bg hover:scale-[1.01] active:scale-[0.98]'
+              ? 'h-12 bg-primary text-on-primary hover:scale-[1.01] active:scale-[0.98]'
               : 'h-touch text-mute hover:text-ink'
           "
           :data-announcement-button="button.style"

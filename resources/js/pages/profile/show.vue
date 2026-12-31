@@ -337,7 +337,7 @@ useInfiniteScroll(sentinel, () => {
       <a
         v-if="appConfig.guest"
         :href="loginUrl($route.fullPath)"
-        class="mt-2 inline-flex h-touch items-center justify-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+        class="mt-2 inline-flex h-touch items-center justify-center rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
       >
         Log in
       </a>

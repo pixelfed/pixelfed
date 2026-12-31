@@ -4,6 +4,7 @@ namespace App\Console\Commands\Admin;
 
 use App\Console\Commands\Concerns\ManagesMediaStorageEnv;
 use App\Models\Media;
+use App\Services\CloudDiskService;
 use App\Services\MediaService;
 use App\Services\ResilientMediaStorageService;
 use App\Services\StatusService;
@@ -63,11 +64,11 @@ class MediaMoveStorageLocalToCloud extends Command
         if (! $this->cloudHost()) {
             $message = 'Cloud disk ('.config('filesystems.cloud').') is not configured (no resolvable URL).';
             $this->error($message);
-            $this->line('Set AWS_URL / AWS_* in your environment before migrating to cloud.');
+            $this->line('Set it up in Admin, Settings, Storage or with AWS_* in your environment first.');
             Log::error('MediaMoveStorageLocalToCloud: '.$message, [
                 'cloud_disk' => config('filesystems.cloud'),
-                'cloud_driver' => config('filesystems.disks.'.config('filesystems.cloud').'.driver'),
-                'aws_url_set' => ! empty(config('filesystems.disks.'.config('filesystems.cloud').'.url')),
+                'cloud_driver' => CloudDiskService::config()['driver'] ?? null,
+                'aws_url_set' => ! empty(CloudDiskService::config()['url']),
             ]);
 
             return self::FAILURE;
@@ -280,14 +281,10 @@ class MediaMoveStorageLocalToCloud extends Command
         $this->line('  local disk   : '.config('filesystems.disks.local.root'));
         $this->line('  cloud disk   : '.config('filesystems.cloud'));
         $this->line(
-            '  cloud driver : '.config(
-                'filesystems.disks.'.config('filesystems.cloud').'.driver'
-            )
+            '  cloud driver : '.(CloudDiskService::config()['driver'] ?? '')
         );
         $this->line(
-            '  cloud bucket : '.config(
-                'filesystems.disks.'.config('filesystems.cloud').'.bucket'
-            )
+            '  cloud bucket : '.(CloudDiskService::config()['bucket'] ?? '')
         );
         $this->line('  cloud host   : '.$this->cloudHost());
 
@@ -643,7 +640,7 @@ class MediaMoveStorageLocalToCloud extends Command
     protected function cloudDestination(string $path, $cloudDisk): string
     {
         $cloud = config('filesystems.cloud');
-        $bucket = config('filesystems.disks.'.$cloud.'.bucket');
+        $bucket = CloudDiskService::config()['bucket'] ?? null;
 
         if ($bucket) {
             return $cloud.'://'.$bucket.'/'.ltrim($path, '/');

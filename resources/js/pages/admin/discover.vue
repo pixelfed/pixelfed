@@ -490,7 +490,7 @@ onBeforeUnmount(() => {
           type="button"
           :aria-pressed="feed === chip.value"
           class="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-small font-semibold"
-          :class="feed === chip.value ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+          :class="feed === chip.value ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
           :data-preview-feed="chip.value"
           @click="feed = chip.value"
         >

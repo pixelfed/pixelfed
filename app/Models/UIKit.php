@@ -9,7 +9,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $k
  * @property string|null $v
- * @property string|null $meta
+ * @property array<string, mixed>|null $meta
  * @property string|null $defv
  * @property string|null $dhis
  * @property int|null $edit_count
@@ -37,8 +37,30 @@ class UIKit extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'meta' => 'array',
+    ];
+
     public static function section($k)
     {
-        return (new self)->where('k', $k)->first()->v;
+        return (new self)->where('k', $k)->first()?->v;
+    }
+
+    public static function put(string $k, ?string $v, ?array $meta = null, ?string $default = null): self
+    {
+        $row = self::firstOrNew(['k' => $k]);
+
+        if (! $row->exists) {
+            $row->defv = $default;
+            $row->edit_count = 0;
+        } elseif ($row->v !== $v) {
+            $history = json_decode((string) $row->dhis, true);
+            $row->dhis = json_encode(array_slice([['v' => $row->v, 'at' => now()->timestamp], ...(is_array($history) ? $history : [])], 0, 10));
+            $row->edit_count++;
+        }
+
+        $row->fill(['v' => $v, 'meta' => $meta])->save();
+
+        return $row;
     }
 }

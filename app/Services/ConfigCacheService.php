@@ -233,6 +233,7 @@ class ConfigCacheService
                     'instance.user_filters.max_user_mutes',
                     'instance.user_filters.max_domain_blocks',
 
+                    'filesystems.cloud_source',
                     'filesystems.disks.s3.key',
                     'filesystems.disks.s3.secret',
                     'filesystems.disks.s3.region',
@@ -304,7 +305,7 @@ class ConfigCacheService
         if ($exists) {
             $exists->v = $stored;
             $exists->save();
-            Cache::put(self::CACHE_KEY.$key, $stored, now()->addHours(12));
+            self::stored($key, $stored);
 
             return self::get($key);
         }
@@ -314,8 +315,17 @@ class ConfigCacheService
         $cc->v = $stored;
         $cc->save();
 
-        Cache::put(self::CACHE_KEY.$key, $stored, now()->addHours(12));
+        self::stored($key, $stored);
 
         return self::get($key);
+    }
+
+    private static function stored(string $key, mixed $stored): void
+    {
+        Cache::put(self::CACHE_KEY.$key, $stored, now()->addHours(12));
+
+        if (str_starts_with($key, 'filesystems.')) {
+            CloudDiskService::forget();
+        }
     }
 }

@@ -424,7 +424,9 @@ onBeforeUnmount(() => {
             type="button"
             :aria-pressed="filters.includes(f.key)"
             class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
-            :class="filters.includes(f.key) ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+            :class="
+              filters.includes(f.key) ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'
+            "
             @click="toggleFilter(f.key)"
           >
             {{ f.label }}
@@ -469,7 +471,7 @@ onBeforeUnmount(() => {
         v-if="selectedItems.length"
         role="region"
         aria-label="Bulk actions"
-        class="flex flex-wrap items-center gap-2 rounded-[28px] bg-ink py-2 pr-2 pl-[22px] text-bg sm:rounded-full"
+        class="flex flex-wrap items-center gap-2 rounded-[28px] bg-primary py-2 pr-2 pl-[22px] text-on-primary sm:rounded-full"
       >
         <span class="flex-1 font-semibold">{{ formatCount(selectedItems.length) }} selected</span>
         <button
@@ -506,7 +508,7 @@ onBeforeUnmount(() => {
                   :aria-checked="allChecked ? 'true' : someChecked ? 'mixed' : 'false'"
                   aria-label="Select everything shown"
                   class="flex size-[22px] items-center justify-center rounded-[7px]"
-                  :class="allChecked || someChecked ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
+                  :class="allChecked || someChecked ? 'bg-primary text-on-primary' : 'border-[1.5px] border-faint'"
                   @click="toggleAll"
                 >
                   <AppIcon v-if="allChecked" name="checkmark-outline" :size="14" />
@@ -534,7 +536,7 @@ onBeforeUnmount(() => {
                   :aria-checked="selected.includes(item.key)"
                   :aria-label="`Select ${KINDS[item.kind].label.toLowerCase()} ${item.text ?? ''}`"
                   class="flex size-[22px] items-center justify-center rounded-[7px]"
-                  :class="selected.includes(item.key) ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
+                  :class="selected.includes(item.key) ? 'bg-primary text-on-primary' : 'border-[1.5px] border-faint'"
                   @click="toggle(item)"
                 >
                   <AppIcon v-if="selected.includes(item.key)" name="checkmark-outline" :size="14" />

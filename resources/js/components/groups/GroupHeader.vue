@@ -169,7 +169,7 @@ async function copyLink() {
         <button
           v-if="group.self?.is_member && !remote"
           type="button"
-          class="inline-flex h-touch shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+          class="inline-flex h-touch shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
           :class="active === 'dock' ? 'flex-1' : ''"
           @click="inviting = true"
         >

@@ -1,5 +1,7 @@
+import type { BrandPicture } from '@/lib/brand'
 import type {
   AdminArea,
+  AdminBrand,
   AdminCountKey,
   AdminSession,
   Application,
@@ -779,6 +781,7 @@ export function formatSpan(seconds: number): string {
 export const SETTINGS_SECTIONS: { key: SettingsSection; label: string; hint: (domain: string) => string }[] = [
   { key: 'general', label: 'General', hint: () => 'What your server is about and who runs it' },
   { key: 'landing', label: 'Landing page', hint: (domain) => `What people see at ${domain} before they sign in` },
+  { key: 'branding', label: 'Branding', hint: () => 'Your name, logo and colors' },
   {
     key: 'appearance',
     label: 'Appearance',
@@ -792,3 +795,12 @@ export const SETTINGS_SECTIONS: { key: SettingsSection; label: string; hint: (do
   { key: 'storage', label: 'Storage', hint: () => 'Where photos and videos are kept' },
   { key: 'advanced', label: 'Advanced', hint: () => 'Apps, imports and custom CSS' },
 ]
+
+export function brandTokens(tokens: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(tokens).map(([name, value]) => [`--color-${name}`, value]))
+}
+
+export function brandPicture(saved: AdminBrand, slot: 'logo' | 'logo_dark'): BrandPicture | null {
+  const src = saved.images[slot]
+  return src ? { src, round: saved.round[slot] } : null
+}

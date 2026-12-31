@@ -6,6 +6,7 @@ use App\Models\ConfigCache;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ServerBannerService
 {
@@ -62,6 +63,15 @@ class ServerBannerService
         return $path;
     }
 
+    public static function put(string $jpeg): void
+    {
+        $path = 'public/headers/'.Str::random(40).'.jpg';
+
+        abort_unless(Storage::put($path, $jpeg, 'public'), 500, 'The banner could not be saved.');
+
+        self::apply($path);
+    }
+
     public static function remove(): void
     {
         self::apply(self::DEFAULT_PATH);
@@ -69,6 +79,8 @@ class ServerBannerService
 
     private static function apply(string $path): void
     {
+        BrandImageService::remove('banner');
+
         collect(Storage::files('public/headers'))
             ->reject(fn (string $name) => $name === $path || in_array($name, self::KEEP, true))
             ->each(fn (string $name) => Storage::delete($name));

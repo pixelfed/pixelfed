@@ -111,7 +111,7 @@ function submit() {
             class="flex cursor-pointer items-start gap-3 rounded-[18px] border px-4 py-3"
             :class="level === option.key ? 'border-ink' : 'border-edge'"
           >
-            <input v-model="level" type="radio" name="block-level" :value="option.key" class="mt-1 accent-ink" />
+            <input v-model="level" type="radio" name="block-level" :value="option.key" class="mt-1 accent-primary" />
             <span class="flex flex-col">
               <span class="font-semibold">{{ option.label }}</span>
               <span class="text-small text-mute">{{ option.hint }}</span>
@@ -120,14 +120,14 @@ function submit() {
         </fieldset>
         <div v-if="level === 'limit'" class="flex flex-col gap-2 pl-1">
           <label class="flex items-start gap-3">
-            <input v-model="unlisted" type="checkbox" class="mt-1 accent-ink" />
+            <input v-model="unlisted" type="checkbox" class="mt-1 accent-primary" />
             <span class="flex flex-col">
               <span class="font-semibold">Hide from public feeds</span>
               <span class="text-small text-mute">New posts from there stay out of public and network feeds.</span>
             </span>
           </label>
           <label class="flex items-start gap-3">
-            <input v-model="sensitive" type="checkbox" class="mt-1 accent-ink" />
+            <input v-model="sensitive" type="checkbox" class="mt-1 accent-primary" />
             <span class="flex flex-col">
               <span class="font-semibold">Mark posts sensitive</span>
               <span class="text-small text-mute">New posts from there are shown behind a warning.</span>

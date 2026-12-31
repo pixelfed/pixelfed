@@ -42,7 +42,7 @@ const button = 'inline-flex h-touch items-center justify-center rounded-full px-
         >
           <button
             type="button"
-            :class="[button, 'bg-ink text-bg']"
+            :class="[button, 'bg-primary text-on-primary']"
             :disabled="answer.isPending.value"
             @click="answer.mutate({ account, accept: true })"
           >

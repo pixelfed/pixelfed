@@ -154,7 +154,7 @@ function opened() {
 }
 
 const chip = (on: boolean) =>
-  `inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold ${on ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'}`
+  `inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold ${on ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-screen'}`
 const card = 'flex flex-col gap-2.5 rounded-tile bg-tile p-5'
 </script>
 
@@ -355,7 +355,7 @@ const card = 'flex flex-col gap-2.5 rounded-tile bg-tile p-5'
               <template v-if="canPost">
                 <RouterLink
                   :to="groupAskRoute(group.id, params.q)"
-                  class="mt-2 inline-flex h-touch max-w-full items-center gap-2 rounded-full bg-ink px-5 text-[15px] font-semibold text-bg"
+                  class="mt-2 inline-flex h-touch max-w-full items-center gap-2 rounded-full bg-primary px-5 text-[15px] font-semibold text-on-primary"
                   data-group-search-ask
                 >
                   <AppIcon name="create-outline" :size="17" class="shrink-0" />
@@ -387,7 +387,7 @@ const card = 'flex flex-col gap-2.5 rounded-tile bg-tile p-5'
               </p>
               <RouterLink
                 :to="groupAskRoute(group.id, params.q)"
-                class="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-ink text-[14px] font-semibold text-bg"
+                class="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-primary text-[14px] font-semibold text-on-primary"
               >
                 <AppIcon name="create-outline" :size="16" />
                 Start a post

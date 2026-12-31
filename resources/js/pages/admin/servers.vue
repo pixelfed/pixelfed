@@ -369,7 +369,9 @@ onBeforeUnmount(() => {
               type="button"
               :aria-pressed="filter === f.key"
               class="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-small font-semibold whitespace-nowrap"
-              :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+              :class="
+                filter === f.key ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'
+              "
               @click="setQuery({ filter: f.key === 'all' ? null : f.key, page: null })"
             >
               {{ f.label }}

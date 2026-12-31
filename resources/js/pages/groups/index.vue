@@ -204,14 +204,14 @@ const titleClass = computed(() =>
           v-if="active === 'dock'"
           :to="{ name: 'groupsCreate' }"
           aria-label="Create group"
-          class="flex size-touch items-center justify-center rounded-full bg-ink text-bg"
+          class="flex size-touch items-center justify-center rounded-full bg-primary text-on-primary"
         >
           <AppIcon name="add" :size="22" />
         </RouterLink>
         <RouterLink
           v-else
           :to="{ name: 'groupsCreate' }"
-          class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+          class="inline-flex h-touch items-center rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
         >
           Create group
         </RouterLink>

@@ -38,7 +38,7 @@ function onKeydown(event: KeyboardEvent, options: { key: T; disabled?: boolean }
       :tabindex="model === option.key ? 0 : -1"
       :disabled="option.disabled"
       class="h-10 min-w-10 rounded-full px-4 text-small font-semibold tabular-nums disabled:opacity-40"
-      :class="model === option.key ? 'bg-ink text-bg' : 'text-ink-soft hover:bg-tile'"
+      :class="model === option.key ? 'bg-primary text-on-primary' : 'text-ink-soft hover:bg-tile'"
       @click="model = option.key"
       @keydown="onKeydown($event, options, index)"
     >

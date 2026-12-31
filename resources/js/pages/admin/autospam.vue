@@ -275,7 +275,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
       <span class="flex-1 text-body-lg">Autospam is off, so new posts are not checked.</span>
       <button
         type="button"
-        class="inline-flex h-10 items-center rounded-full bg-ink px-5 text-body font-semibold text-bg disabled:opacity-40"
+        class="inline-flex h-10 items-center rounded-full bg-primary px-5 text-body font-semibold text-on-primary disabled:opacity-40"
         :disabled="saveSettings.isPending.value"
         @click="toggleSetting('enabled', true)"
       >
@@ -341,7 +341,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           type="button"
           :aria-pressed="chip.on"
           class="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-small font-semibold"
-          :class="chip.on ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+          :class="chip.on ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
           @click="kind = chip.key"
         >
           {{ chip.label }}
@@ -442,7 +442,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <div class="flex gap-1.5">
               <button
                 type="button"
-                class="h-10 flex-1 rounded-full bg-ink text-body font-semibold text-bg disabled:opacity-40"
+                class="h-10 flex-1 rounded-full bg-primary text-body font-semibold text-on-primary disabled:opacity-40"
                 :disabled="!!pendingId"
                 @click="decide(item, 'spam')"
               >

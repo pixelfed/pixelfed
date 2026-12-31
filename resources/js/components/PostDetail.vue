@@ -143,7 +143,7 @@ defineExpose({ focusComposer })
         </span>
         <button
           type="button"
-          class="h-9 shrink-0 rounded-full bg-ink px-3.5 text-small font-semibold text-bg disabled:opacity-60"
+          class="h-9 shrink-0 rounded-full bg-primary px-3.5 text-small font-semibold text-on-primary disabled:opacity-60"
           :disabled="unarchive.isPending.value"
           @click="unarchive.mutate(status)"
         >

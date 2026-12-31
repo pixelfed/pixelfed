@@ -443,7 +443,7 @@ onBeforeUnmount(() => {
 
 const roundShape = 'flex size-touch shrink-0 items-center justify-center rounded-full disabled:opacity-40'
 const roundButton = `${roundShape} bg-surface text-ink hover:bg-screen dark:bg-screen`
-const roundPressed = `${roundShape} bg-ink text-bg`
+const roundPressed = `${roundShape} bg-primary text-on-primary`
 </script>
 
 <template>

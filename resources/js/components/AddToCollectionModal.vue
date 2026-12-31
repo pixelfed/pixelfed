@@ -180,7 +180,7 @@ useInfiniteScroll(
               <span
                 aria-hidden="true"
                 class="flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px]"
-                :class="collection.contains ? 'border-ink bg-ink text-bg' : 'border-edge'"
+                :class="collection.contains ? 'border-primary bg-primary text-on-primary' : 'border-edge'"
               >
                 <AppIcon v-if="collection.contains" name="checkmark" :size="14" />
               </span>

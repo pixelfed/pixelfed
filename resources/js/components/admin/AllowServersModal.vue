@@ -162,7 +162,7 @@ function done() {
           One per line, or separated by commas. Start one with *. to include its subdomains.
         </p>
         <label class="flex items-start gap-3">
-          <input v-model="subdomains" type="checkbox" class="mt-1 accent-ink" data-allow-subdomains />
+          <input v-model="subdomains" type="checkbox" class="mt-1 accent-primary" data-allow-subdomains />
           <span class="flex flex-col">
             <span class="font-semibold">Include subdomains for all of these</span>
             <span class="text-small text-mute">

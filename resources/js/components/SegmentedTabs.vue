@@ -33,7 +33,7 @@ const model = defineModel<T>({ required: true })
       class="flex h-touch shrink-0 items-center text-[15px] whitespace-nowrap"
       :class="
         variant === 'pill'
-          ? ['rounded-full px-4 font-semibold', model === option.key ? 'bg-ink text-bg' : 'hover:bg-screen']
+          ? ['rounded-full px-4 font-semibold', model === option.key ? 'bg-primary text-on-primary' : 'hover:bg-screen']
           : model === option.key
             ? 'font-semibold shadow-[inset_0_-2px_0_var(--color-ink)]'
             : 'font-medium text-mute'

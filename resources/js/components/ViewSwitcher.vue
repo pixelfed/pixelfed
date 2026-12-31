@@ -38,7 +38,7 @@ const { view, setView } = useGridView()
       class="flex size-touch items-center justify-center"
       :class="
         variant === 'dock'
-          ? ['rounded-full', view === option.key ? 'bg-ink text-bg' : 'hover:bg-screen']
+          ? ['rounded-full', view === option.key ? 'bg-primary text-on-primary' : 'hover:bg-screen']
           : ['rounded-xl', view === option.key ? 'bg-tile' : 'text-mute hover:bg-tile']
       "
       @click="setView(option.key)"

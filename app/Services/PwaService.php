@@ -26,13 +26,14 @@ class PwaService
             'scope' => '/',
             'display' => 'standalone',
             'background_color' => self::BACKGROUND,
+            'theme_color' => BrandingService::themeColors()['light'],
             'categories' => ['social', 'photo'],
             'prefer_related_applications' => false,
             'icons' => [
-                self::icon('icon-192.png', 192, 'any'),
-                self::icon('icon-512.png', 512, 'any'),
-                self::icon('maskable-192.png', 192, 'maskable'),
-                self::icon('maskable-512.png', 512, 'maskable'),
+                self::icon('icon-192.png', 192, 'any', 'app192'),
+                self::icon('icon-512.png', 512, 'any', 'app512'),
+                self::icon('maskable-192.png', 192, 'maskable', 'mask192'),
+                self::icon('maskable-512.png', 512, 'maskable', 'mask512'),
             ],
             'shortcuts' => [
                 ['name' => 'New post', 'url' => '/compose', 'description' => 'Share a photo or video'],
@@ -74,10 +75,10 @@ class PwaService
     /**
      * @return array{src: string, sizes: string, type: string, purpose: string}
      */
-    protected static function icon(string $file, int $size, string $purpose): array
+    protected static function icon(string $file, int $size, string $purpose, string $variant): array
     {
         return [
-            'src' => '/img/pwa/'.$file,
+            'src' => BrandingService::icon($variant) ?? '/img/pwa/'.$file,
             'sizes' => $size.'x'.$size,
             'type' => 'image/png',
             'purpose' => $purpose,

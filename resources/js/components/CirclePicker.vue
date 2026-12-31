@@ -45,7 +45,7 @@ function create() {
         type="button"
         :aria-pressed="model?.id === circle.id"
         class="inline-flex h-9 max-w-full items-center rounded-full px-3.5 text-small font-semibold"
-        :class="model?.id === circle.id ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+        :class="model?.id === circle.id ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-hover'"
         @click="model = circle"
       >
         <span class="truncate">{{ circle.name }}</span>

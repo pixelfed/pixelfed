@@ -112,7 +112,7 @@ function confirmMove() {
         <ol class="flex flex-col gap-4">
           <li class="flex gap-3">
             <span
-              class="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink text-caption font-semibold text-bg"
+              class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-caption font-semibold text-on-primary"
             >
               1
             </span>
@@ -129,7 +129,7 @@ function confirmMove() {
           </li>
           <li class="flex gap-3">
             <span
-              class="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink text-caption font-semibold text-bg"
+              class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-caption font-semibold text-on-primary"
             >
               2
             </span>

@@ -25,7 +25,7 @@ const share = computed(() => (props.counts.total ? (have.value / props.counts.to
       :class="thin ? 'h-1.5' : 'h-3'"
     >
       <div
-        class="h-full rounded-full bg-ink transition-[width] duration-500 ease-out motion-reduce:transition-none"
+        class="h-full rounded-full bg-primary transition-[width] duration-500 ease-out motion-reduce:transition-none"
         :style="{ width: `${share}%` }"
       />
     </div>

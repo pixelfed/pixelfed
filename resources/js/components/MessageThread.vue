@@ -381,7 +381,7 @@ watch(
         </button>
         <button
           type="button"
-          class="h-touch rounded-full bg-ink px-[18px] text-small font-semibold text-bg disabled:opacity-40"
+          class="h-touch rounded-full bg-primary px-[18px] text-small font-semibold text-on-primary disabled:opacity-40"
           :disabled="action.isPending.value"
           @click="acceptRequest"
         >

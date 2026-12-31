@@ -55,7 +55,7 @@ const summary = computed(() => {
             role="radio"
             :aria-checked="source === option.value"
             class="inline-flex h-9 items-center rounded-full px-4 text-[14px] font-semibold whitespace-nowrap"
-            :class="source === option.value ? 'bg-ink text-bg' : 'bg-surface hover:bg-hover'"
+            :class="source === option.value ? 'bg-primary text-on-primary' : 'bg-surface hover:bg-hover'"
             @click="source = option.value"
           >
             {{ option.label }}

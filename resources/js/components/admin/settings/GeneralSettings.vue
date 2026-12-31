@@ -10,16 +10,13 @@ const { form, options } = useSettingsForm()
 
 <template>
   <section aria-labelledby="settings-title" class="flex flex-col gap-4 rounded-[28px] bg-tile p-[22px] sm:p-[26px]">
-    <FormField label="Server name" for="st-name">
-      <input
-        id="st-name"
-        v-model="form.general.name"
-        type="text"
-        maxlength="50"
-        :class="inputClass"
-        class="bg-surface"
-      />
-    </FormField>
+    <p class="text-small text-mute">
+      The server name, logo and colors are in
+      <RouterLink :to="{ name: 'adminSettings', params: { section: 'branding' } }" class="font-semibold text-accent">
+        Branding
+      </RouterLink>
+      .
+    </p>
     <FormField label="Short description" for="st-short" :count="form.general.short_description.length" :max="500">
       <textarea
         id="st-short"

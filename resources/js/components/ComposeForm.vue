@@ -204,7 +204,7 @@ function discard() {
 }
 
 const primary =
-  'inline-flex h-touch items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-bg disabled:opacity-40'
+  'inline-flex h-touch items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-on-primary disabled:opacity-40'
 const secondary =
   'inline-flex h-touch items-center justify-center rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold'
 </script>

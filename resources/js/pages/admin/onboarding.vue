@@ -628,7 +628,7 @@ onBeforeUnmount(() => {
       <p class="m-0 min-w-[min(100%,320px)] flex-1 text-body">{{ expiredLine }}</p>
       <button
         type="button"
-        class="inline-flex h-11 items-center rounded-full bg-ink px-5 font-semibold text-bg disabled:opacity-40"
+        class="inline-flex h-11 items-center rounded-full bg-primary px-5 font-semibold text-on-primary disabled:opacity-40"
         :disabled="pending"
         data-close-expired
         @click="closingExpired = true"
@@ -798,7 +798,7 @@ onBeforeUnmount(() => {
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <button
               type="submit"
-              class="inline-flex h-12 items-center rounded-full bg-ink px-[22px] font-semibold text-bg disabled:opacity-40"
+              class="inline-flex h-12 items-center rounded-full bg-primary px-[22px] font-semibold text-on-primary disabled:opacity-40"
               :disabled="question.trim().length < 5 || remaining < 0 || pending"
             >
               {{ ask.isPending.value ? 'Sending' : 'Send question' }}
@@ -818,7 +818,7 @@ onBeforeUnmount(() => {
         <div v-else-if="actionable" class="flex flex-wrap gap-2.5">
           <button
             type="button"
-            class="inline-flex h-14 items-center rounded-full bg-ink px-[30px] text-[17px] font-semibold text-bg disabled:opacity-40"
+            class="inline-flex h-14 items-center rounded-full bg-primary px-[30px] text-[17px] font-semibold text-on-primary disabled:opacity-40"
             :disabled="pending || !approvable"
             aria-keyshortcuts="A"
             @click="runApprove"

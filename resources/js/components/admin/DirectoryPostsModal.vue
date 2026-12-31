@@ -98,7 +98,7 @@ onBeforeUnmount(() => clearTimeout(timer))
               <img v-if="post.preview" :src="post.preview" alt="" class="size-full object-cover" loading="lazy" />
               <span
                 v-if="isPicked(post)"
-                class="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-ink text-bg"
+                class="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-primary text-on-primary"
                 aria-hidden="true"
               >
                 <AppIcon name="checkmark-outline" :size="14" />

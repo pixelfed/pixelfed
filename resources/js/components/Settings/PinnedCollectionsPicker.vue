@@ -77,7 +77,9 @@ function toggle(collection: Collection) {
             <span
               aria-hidden="true"
               class="flex size-[22px] shrink-0 items-center justify-center rounded-[7px]"
-              :class="isPicked(collection.id) ? 'bg-ink text-bg' : 'shadow-[inset_0_0_0_1.5px_var(--color-edge)]'"
+              :class="
+                isPicked(collection.id) ? 'bg-primary text-on-primary' : 'shadow-[inset_0_0_0_1.5px_var(--color-edge)]'
+              "
             >
               <AppIcon v-if="isPicked(collection.id)" name="checkmark" :size="14" />
             </span>

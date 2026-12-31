@@ -80,7 +80,7 @@ function blockAuthor(request: CommentRequest) {
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="inline-flex h-9 items-center rounded-full bg-ink px-4 text-small font-semibold text-bg disabled:opacity-40"
+            class="inline-flex h-9 items-center rounded-full bg-primary px-4 text-small font-semibold text-on-primary disabled:opacity-40"
             :disabled="busy === request.id"
             @click="choose(request, true)"
           >

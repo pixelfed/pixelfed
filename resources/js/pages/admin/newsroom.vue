@@ -709,7 +709,7 @@ onBeforeUnmount(() => {
               role="radio"
               :aria-checked="bannerStyle === option.key"
               class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold whitespace-nowrap"
-              :class="bannerStyle === option.key ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'"
+              :class="bannerStyle === option.key ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-screen'"
               :data-banner-style="option.key"
               @click="pickStyle(option.key)"
             >

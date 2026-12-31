@@ -26,6 +26,7 @@ const navHidden = useHiddenNavState()
   >
     <header
       v-if="!immersive"
+      data-brand-bar
       class="flex min-h-[68px] shrink-0 items-center justify-between px-4 py-3 sm:px-8"
       :class="pin.headerClass.value"
       :data-static-header="pin.active.value ? '' : undefined"

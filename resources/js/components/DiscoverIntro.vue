@@ -73,7 +73,7 @@ const status = computed(() => {
           </span>
         </div>
         <span
-          class="absolute -right-3 -bottom-3 flex size-11 items-center justify-center rounded-full bg-ink text-bg ring-4 ring-surface"
+          class="absolute -right-3 -bottom-3 flex size-11 items-center justify-center rounded-full bg-primary text-on-primary ring-4 ring-surface"
         >
           <AppIcon name="sparkles-outline" :size="22" />
         </span>
@@ -101,7 +101,7 @@ const status = computed(() => {
         <div class="flex flex-col gap-1.5 pt-1">
           <button
             type="button"
-            class="inline-flex h-12 items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-bg disabled:opacity-40"
+            class="inline-flex h-12 items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-on-primary disabled:opacity-40"
             :disabled="pending"
             data-intro-accept
             @click="emit('accept')"
@@ -126,7 +126,7 @@ const status = computed(() => {
         <div class="flex flex-col gap-1.5">
           <button
             type="button"
-            class="inline-flex h-12 items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-bg"
+            class="inline-flex h-12 items-center justify-center rounded-full bg-primary text-[15px] font-semibold text-on-primary"
             @click="emit('close')"
           >
             Got it

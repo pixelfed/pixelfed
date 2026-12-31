@@ -229,6 +229,7 @@ export const keys = {
   adminDirectory: () => [...keys.admin(), 'directory'] as const,
   adminDirectoryPosts: (q: string) => [...keys.adminDirectory(), 'posts', q] as const,
   adminSettings: () => [...keys.admin(), 'settings'] as const,
+  adminBrandColor: (color: string) => [...keys.adminSettings(), 'brand-color', color] as const,
   adminTranslation: () => [...keys.adminSettings(), 'translation'] as const,
   adminLandingCreators: (q: string) => [...keys.adminSettings(), 'landing-creators', q] as const,
   adminLandingQualifying: (minLikes: number) => [...keys.adminSettings(), 'landing-qualifying', minLikes] as const,

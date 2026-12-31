@@ -283,7 +283,7 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
           <p class="text-small text-mute">{{ back.host }} asked to send you back to:</p>
           <code class="rounded-lg bg-bg px-2.5 py-2 text-caption break-all">{{ back.url }}</code>
         </div>
-        <a :href="back.url" rel="noopener noreferrer" :class="[big, 'bg-ink text-bg']">
+        <a :href="back.url" rel="noopener noreferrer" :class="[big, 'bg-primary text-on-primary']">
           Go back to {{ back.host }}
           <AppIcon name="open-outline" :size="17" />
         </a>
@@ -294,7 +294,7 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
         <p v-if="closing && closeFailed" class="text-center text-[15px] text-mute" data-intent-close-hint>
           You can close this tab now.
         </p>
-        <RouterLink :to="stay" :class="[big, 'bg-ink text-bg']">
+        <RouterLink :to="stay" :class="[big, 'bg-primary text-on-primary']">
           {{ post ? `View ${noun}` : person ? 'View profile' : `Go to ${appConfig.name}` }}
         </RouterLink>
       </template>
@@ -368,7 +368,12 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
       </p>
 
       <div v-if="already" class="flex flex-col gap-3">
-        <button type="button" :class="[big, 'bg-ink text-bg']" data-intent-continue @click="completed(alreadyTitle)">
+        <button
+          type="button"
+          :class="[big, 'bg-primary text-on-primary']"
+          data-intent-continue
+          @click="completed(alreadyTitle)"
+        >
           Continue
         </button>
       </div>
@@ -385,14 +390,14 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center gap-2 round
         <button
           v-if="!blocked"
           type="button"
-          :class="[big, 'flex-1 bg-ink text-bg disabled:opacity-40']"
+          :class="[big, 'flex-1 bg-primary text-on-primary disabled:opacity-40']"
           :disabled="!canSubmit"
           data-intent-submit
           @click="confirm"
         >
           <span
             v-if="busy"
-            class="size-4 animate-spin rounded-full border-2 border-bg/40 border-t-bg"
+            class="size-4 animate-spin rounded-full border-2 border-on-primary/40 border-t-on-primary"
             aria-hidden="true"
           />
           <AppIcon v-else :name="verbIcon" :size="18" />

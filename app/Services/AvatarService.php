@@ -62,12 +62,12 @@ class AvatarService
     {
         $exists = Cache::get('avatar:'.$profile_id);
         if ($exists) {
-            return $exists;
+            return BrandingService::avatar($exists);
         }
 
         $profile = Profile::find($profile_id);
         if (! $profile) {
-            return config('app.url').'/storage/avatars/default.jpg';
+            return BrandingService::avatar(config('app.url').'/storage/avatars/default.jpg');
         }
 
         return $profile->avatarUrl();

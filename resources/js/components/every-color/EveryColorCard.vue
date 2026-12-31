@@ -38,7 +38,7 @@ const colors = sampleStripes(112)
       </h2>
       <RouterLink
         :to="{ name: 'everyColor', params: { year } }"
-        class="inline-flex h-touch items-center rounded-full bg-ink px-5 text-[15px] font-semibold text-bg after:absolute after:inset-0"
+        class="inline-flex h-touch items-center rounded-full bg-primary px-5 text-[15px] font-semibold text-on-primary after:absolute after:inset-0"
       >
         {{ t('webui.every_color.see_yours') }}
       </RouterLink>

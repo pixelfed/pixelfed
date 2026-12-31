@@ -195,7 +195,7 @@ const segmentButton = (on: boolean) =>
 const chipClass = (on: boolean) => [
   'inline-flex shrink-0 items-center rounded-full px-3.5 font-semibold whitespace-nowrap',
   isDock.value ? 'h-[34px] text-[13px]' : 'h-9 text-[14px]',
-  on ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen',
+  on ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-screen',
 ]
 const menuButton = computed(() => [
   'inline-flex shrink-0 items-center gap-1.5 rounded-full pr-3 pl-3.5 font-semibold whitespace-nowrap ring-1 ring-edge ring-inset hover:bg-tile aria-expanded:ring-ink',

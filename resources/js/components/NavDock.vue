@@ -49,7 +49,7 @@ const item = 'flex size-nav-item items-center justify-center rounded-full hover:
     <RouterLink
       to="/compose"
       :aria-label="NAV_LABELS.create"
-      class="flex size-nav-item items-center justify-center rounded-full bg-ink text-bg"
+      class="flex size-nav-item items-center justify-center rounded-full bg-primary text-on-primary"
     >
       <AppIcon name="add" :size="28" />
     </RouterLink>

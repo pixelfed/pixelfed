@@ -182,7 +182,7 @@ watch(() => notifications.data.value?.pages.length ?? 0, recheck, { flush: 'post
       <p class="text-mute">Notifications did not load.</p>
       <button
         type="button"
-        class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+        class="h-touch rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
         @click="notifications.refetch()"
       >
         Try again

@@ -88,7 +88,7 @@ function value(page: SettingsNavPage): string {
       >
         <span
           class="block h-full rounded-full"
-          :class="storage.percent >= 90 ? 'bg-like' : 'bg-ink'"
+          :class="storage.percent >= 90 ? 'bg-like' : 'bg-primary'"
           :style="{ width: `${storage.percent}%` }"
         />
       </div>

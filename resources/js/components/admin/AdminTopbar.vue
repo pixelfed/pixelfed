@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import Avatar from '@/components/Avatar.vue'
 import NavTip from '@/components/NavTip.vue'
 import { useSession } from '@/composables/useSession'
@@ -34,7 +34,7 @@ const profilePath = computed(() => (user.value ? `/@${user.value.username}` : '/
       >
         <AppIcon name="menu-outline" :size="24" />
       </button>
-      <img :src="markUrl" alt="" class="size-7 shrink-0 dark:invert" />
+      <BrandLogo class="size-7" />
     </template>
 
     <button

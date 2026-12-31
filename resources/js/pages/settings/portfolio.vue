@@ -491,7 +491,7 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                 :href="data.url"
                 target="_blank"
                 rel="noopener"
-                class="inline-flex h-9 items-center rounded-full bg-ink px-4 text-small font-semibold text-bg"
+                class="inline-flex h-9 items-center rounded-full bg-primary px-4 text-small font-semibold text-on-primary"
                 :class="data.settings.active ? '' : 'pointer-events-none opacity-40'"
                 :aria-disabled="data.settings.active ? undefined : 'true'"
               >
@@ -748,7 +748,7 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                   role="radio"
                   :aria-checked="cvChoice === option.key"
                   class="inline-flex h-9 items-center rounded-full px-4 text-[14px] font-semibold"
-                  :class="cvChoice === option.key ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+                  :class="cvChoice === option.key ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-hover'"
                   @click="pickCvLabel(option.key)"
                 >
                   {{ option.label }}

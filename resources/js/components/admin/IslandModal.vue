@@ -70,7 +70,7 @@ const cutOff = computed(() => !seed.value && (props.state.followers.accounts > 0
         </ul>
 
         <label v-if="state.seed.servers" class="flex items-start gap-3" data-island-seed>
-          <input v-model="seed" type="checkbox" class="mt-1 accent-ink" />
+          <input v-model="seed" type="checkbox" class="mt-1 accent-primary" />
           <span class="flex min-w-0 flex-col gap-2">
             <span class="flex flex-col">
               <span class="font-semibold">
