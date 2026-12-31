@@ -1417,8 +1417,8 @@ class ApiV1Controller extends Controller
             if ($followRequest) {
                 $followRequest->delete();
                 RelationshipService::refresh($target->id, $user->profile_id);
-                if ($target->domain) {
-                    UnfollowPipeline::dispatch($user->profile_id, $target->id)->onQueue('high');
+                if ($remote === true && config('federation.activitypub.remoteFollow') == true) {
+                    (new FollowerController)->sendUndoFollow($user->profile, $target);
                 }
             }
             $resource = new Fractal\Resource\Item($target, new RelationshipTransformer);

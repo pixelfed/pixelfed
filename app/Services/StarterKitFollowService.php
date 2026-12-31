@@ -106,8 +106,8 @@ class StarterKitFollowService
         if ($request) {
             $request->delete();
 
-            if ($target->domain) {
-                UnfollowPipeline::dispatch($actor->id, $target->id)->onQueue('high');
+            if ($target->domain && config('federation.activitypub.remoteFollow') == true) {
+                (new FollowerController)->sendUndoFollow($actor, $target);
             }
 
             self::forget($actor, $target);
