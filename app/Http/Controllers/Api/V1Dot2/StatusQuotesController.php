@@ -43,6 +43,7 @@ class StatusQuotesController extends Controller
             $quoted = Status::query()->find((int) $request->input('quoted_status_id'));
 
             abort_unless($quoted && $profile && StatusService::isVisibleTo($quoted->profile_id, $quoted->scope, $profile->id), 404, 'Record not found');
+            abort_if(StatusService::behindPrivateAccount(StatusService::get($quoted->id, false) ?? [], (int) $profile->id), 404, 'Record not found');
             if (GatedConversationService::isGated($quoted)) {
                 abort_unless(GatedInteractionService::selfInteraction($quoted, (int) $profile->id), 422, 'Only the author can quote this protected post.');
             }

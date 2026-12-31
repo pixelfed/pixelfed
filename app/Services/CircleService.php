@@ -169,7 +169,13 @@ class CircleService
             return null;
         }
 
-        return self::present($entity, $circle, $scope, self::canInteract($circle, (int) $conversation['profile_id'], $viewerId));
+        $canInteract = self::canInteract($circle, (int) $conversation['profile_id'], $viewerId);
+
+        if (! $canInteract && ($viewerId === null ? data_get($entity, 'account.locked') : ! StatusService::canView($entity, $viewerId))) {
+            return null;
+        }
+
+        return self::present($entity, $circle, $scope, $canInteract);
     }
 
     public static function interactable(int|string|null $statusId, int $viewerId, bool $mastodon = false): ?array

@@ -1,8 +1,8 @@
 @php
     $name = trim((string) ($account['display_name'] ?? '')) ?: $account['username'];
     $domain = config('pixelfed.domain.app');
-    $video = $status['pf_type'] === 'video';
-    $album = in_array($status['pf_type'], ['photo:album', 'photo:video:album'], true) && count($media) > 1;
+    $video = in_array($status['pf_type'], ['video', 'video:album'], true);
+    $album = in_array($status['pf_type'], ['photo:album', 'photo:video:album', 'video:album'], true) && count($media) > 1;
     $first = $media[0];
     $alt = fn ($item) => is_string($item['description'] ?? null) && $item['description'] !== '' ? $item['description'] : 'Photo by @'.$account['username'];
     $text = trim((string) ($status['content_text'] ?? ''));

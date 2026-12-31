@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
 
 class EmbedService
 {
-    public const array POST_TYPES = ['photo', 'photo:album', 'photo:video:album', 'video'];
+    public const array POST_TYPES = ['photo', 'photo:album', 'photo:video:album', 'video', 'video:album'];
 
     public const array GRID_SIZES = [6, 9, 12];
 
@@ -320,7 +320,7 @@ class EmbedService
             $thumb = $media['preview_url'] ?? $media['url'] ?? null;
             $title = WebUiMeta::postTitle($status);
             $src = self::postEmbedUrl($status);
-            $label = ($status['pf_type'] === 'video' ? 'Video' : 'Photo').' by @'.$account['username'].' on '.$provider;
+            $label = (in_array($status['pf_type'], ['video', 'video:album'], true) ? 'Video' : 'Photo').' by @'.$account['username'].' on '.$provider;
         } else {
             $account = $target['account'];
             $height = self::profileHeight($width, count(self::tiles((int) $account['id'], self::DEFAULT_GRID)));

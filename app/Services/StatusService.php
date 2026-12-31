@@ -282,8 +282,25 @@ class StatusService
             && ! self::behindPrivateAccount($status, $viewerProfileId);
     }
 
+    public static function hiddenFrom(int|string $id, int $viewerProfileId): bool
+    {
+        $status = self::get($id, false);
+
+        return $status !== null && ! self::canView($status, $viewerProfileId);
+    }
+
     public static function behindPrivateAccount(array $status, int $viewerProfileId): bool
     {
+        $reblog = $status['reblog'] ?? null;
+
+        if (is_array($reblog) && isset($reblog['account']['id'])) {
+            $reblog['account'] = AccountService::get($reblog['account']['id'], true);
+
+            if (self::behindPrivateAccount($reblog, $viewerProfileId)) {
+                return true;
+            }
+        }
+
         $owner = (int) data_get($status, 'account.id');
 
         return $owner !== $viewerProfileId

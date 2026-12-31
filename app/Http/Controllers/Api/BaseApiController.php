@@ -147,14 +147,14 @@ class BaseApiController extends Controller
             ->latest()
             ->simplePaginate($limit)
             ->map(function ($id) use ($user) {
-                $status = StatusService::get($id->status_id, false);
+                $status = StatusService::get($id->status_id, false, false, $user->profile_id);
                 $status['favourited'] = true;
                 $status['reblogged'] = (bool) StatusService::isShared($id->status_id, $user->profile_id);
 
                 return $status;
             })
-            ->filter(function ($post) {
-                return $post && isset($post['account']);
+            ->filter(function ($post) use ($user) {
+                return isset($post['account']) && StatusService::canView($post, (int) $user->profile_id);
             })
             ->values();
 

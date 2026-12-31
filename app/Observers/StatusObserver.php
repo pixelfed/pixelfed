@@ -40,7 +40,7 @@ class StatusObserver
             return;
         }
 
-        if (in_array($status->scope, ['public', 'unlisted']) && in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'video'])) {
+        if (in_array($status->scope, ['public', 'unlisted']) && in_array($status->type, ['photo', 'photo:album', 'photo:video:album', 'video', 'video:album'])) {
             ProfileStatusService::add($status->profile_id, $status->id);
         }
     }

@@ -51,13 +51,14 @@ class TrendingController extends Controller
         });
 
         $user = $request->user();
-        $filtered = $user !== null ? UserFilterService::excluded((int) $user->profile_id) : [];
+        $pid = (int) $user?->profile_id;
+        $filtered = $pid ? UserFilterService::excluded($pid) : [];
         $out = [];
 
         foreach ($ids as $id) {
             $status = StatusService::get($id);
 
-            if (! is_array($status) || ! isset($status['account']['id']) || in_array($status['account']['id'], $filtered) || SensitiveProfileService::has($status['account']['id'])) {
+            if (! is_array($status) || ! isset($status['account']['id']) || in_array($status['account']['id'], $filtered) || SensitiveProfileService::has($status['account']['id']) || StatusService::behindPrivateAccount($status, $pid)) {
                 continue;
             }
 

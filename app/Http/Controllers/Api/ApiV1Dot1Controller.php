@@ -296,8 +296,8 @@ class ApiV1Dot1Controller extends Controller
             ->map(function ($id) {
                 return StatusService::get($id);
             })
-            ->filter(function ($post) {
-                return $post && isset($post['account']);
+            ->filter(function ($post) use ($user) {
+                return $post && isset($post['account']) && StatusService::canView($post, (int) $user->profile_id);
             })
             ->toArray();
 
@@ -909,7 +909,7 @@ class ApiV1Dot1Controller extends Controller
         $posts = $posts->map(function ($id) {
             return StatusService::get($id);
         })
-            ->filter()
+            ->filter(fn ($post) => $post && StatusService::canView($post, (int) $request->user()->profile_id))
             ->values();
 
         return [

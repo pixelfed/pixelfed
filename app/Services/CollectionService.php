@@ -133,7 +133,7 @@ class CollectionService
             }
             $collection['avatar'] = $account['avatar'];
             $collection['username'] = $account['username'];
-            $collection['thumb'] = self::getThumb($id);
+            $collection['thumb'] = self::getThumb($id, (int) $collection['pid']);
             $collection['post_count'] = self::count($id);
         }
 
@@ -152,7 +152,7 @@ class CollectionService
             'visibility' => $collection->visibility,
             'title' => $collection->title,
             'description' => $collection->description,
-            'thumb' => self::getThumb($id),
+            'thumb' => self::getThumb($id, (int) $collection->profile_id),
             'url' => $collection->url(),
             'updated_at' => $collection->updated_at,
             'published_at' => $collection->published_at,
@@ -171,14 +171,14 @@ class CollectionService
         Cache::forget(self::CACHE_KEY.'get:'.$id);
     }
 
-    public static function getThumb($id)
+    public static function getThumb($id, int $ownerId)
     {
         $item = self::getItems($id, 0, 1);
         if (! $item) {
             return url('/storage/no-preview.png');
         }
         $status = StatusService::get($item[0]);
-        if (! $status) {
+        if (! $status || ((int) $status['account']['id'] !== $ownerId && StatusService::behindPrivateAccount($status, 0))) {
             return url('/storage/no-preview.png');
         }
 
@@ -629,6 +629,10 @@ class CollectionService
                 if (! $authorAllowed[$authorId]) {
                     continue;
                 }
+            }
+
+            if (($viewerId || $authorId !== $ownerId) && StatusService::behindPrivateAccount($status, (int) $viewerId)) {
+                continue;
             }
 
             if ($viewerId && $viewerId !== $authorId) {
