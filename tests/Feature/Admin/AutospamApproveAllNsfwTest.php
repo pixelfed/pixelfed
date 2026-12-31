@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AdminController;
 use App\Models\AccountInterstitial;
 use App\Models\Status;
 use App\Models\User;
@@ -33,7 +32,8 @@ it('preserves each status content warning from its own appeal meta on bulk appro
     $sfwAppeal = AccountInterstitial::createFromStatus($sfwStatus, 'post.autospam', 'account.moderation.post.autospam');
 
     // Trigger the bulk action from the SFW appeal (meta.is_nsfw = false).
-    (new AdminController)->reportsHandleSpamAction($sfwAppeal, 'mark-all-not-spam');
+    actingAsAdminApi();
+    $this->postJson("/api/v1.2/admin/autospam/{$sfwAppeal->id}/action", ['action' => 'not_spam_account'])->assertOk();
 
     // The NSFW post must keep its content warning, not inherit the trigger's false.
     expect((bool) $nsfwStatus->fresh()->is_nsfw)->toBeTrue();

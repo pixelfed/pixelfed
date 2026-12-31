@@ -1,10 +1,8 @@
 <?php
 
-use App\Http\Controllers\AdminController;
 use App\Models\Instance;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 
@@ -18,14 +16,8 @@ describe('instance notes data type', function () {
             'unlisted' => false,
         ]);
 
-        $request = Request::create('/i/admin/instances/update', 'POST', [
-            'id' => $instance->id,
-            'banned' => 1,
-            'unlisted' => 1,
-            'notes' => 'spam ring',
-        ]);
-
-        app(AdminController::class)->postInstanceUpdateApi($request);
+        actingAsAdminApi();
+        $this->patchJson('/api/v1.2/admin/servers/bad.example', ['blocked' => true, 'unlisted' => true, 'notes' => 'spam ring'])->assertOk();
 
         $instance->refresh();
         expect(is_array($instance->notes))->toBeTrue();
@@ -51,13 +43,8 @@ describe('instance notes data type', function () {
             'notes' => ['via api'],
         ]);
 
-        $request = Request::create('/i/admin/instances/update', 'POST', [
-            'id' => $instance->id,
-            'banned' => 1,
-            'notes' => 'updated note',
-        ]);
-
-        app(AdminController::class)->postInstanceUpdateApi($request);
+        actingAsAdminApi();
+        $this->patchJson('/api/v1.2/admin/servers/bad2.example', ['notes' => 'updated note'])->assertOk();
 
         $instance->refresh();
         expect(is_array($instance->notes))->toBeTrue();

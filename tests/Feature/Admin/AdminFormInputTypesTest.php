@@ -1,67 +1,57 @@
 <?php
 
-use App\Http\Controllers\AdminController;
 use App\Models\AutospamCustomTokens;
 use App\Models\Instance;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Queue;
 
 uses(LazilyRefreshDatabase::class);
 
-describe('admin instance create', function () {
-    it('stores false for flags that are not sent', function () {
-        $request = Request::create('/i/admin/api/instances/create', 'POST', [
-            'domain' => 'flags.example',
-        ]);
+beforeEach(function () {
+    Queue::fake();
+    actingAsAdminApi();
+});
 
-        app(AdminController::class)->postInstanceCreateNewApi($request);
+describe('admin server create', function () {
+    it('stores each flag as sent', function (array $flags, array $stored) {
+        $this->postJson('/api/v1.2/admin/servers', ['domain' => 'flags.example', ...$flags])
+            ->assertCreated();
 
         $instance = Instance::whereDomain('flags.example')->firstOrFail();
-        expect((int) $instance->banned)->toBe(0);
-        expect((int) $instance->auto_cw)->toBe(0);
-        expect((int) $instance->unlisted)->toBe(0);
-    });
 
-    it('stores true for flags sent as booleans', function () {
-        $request = Request::create('/i/admin/api/instances/create', 'POST', [
-            'domain' => 'banned.example',
-            'banned' => true,
-            'auto_cw' => 1,
-            'unlisted' => '1',
-        ]);
+        expect([(int) $instance->banned, (int) $instance->unlisted, (int) $instance->auto_cw])->toBe($stored);
+    })->with([
+        'booleans' => [['blocked' => true, 'unlisted' => false, 'sensitive' => false], [1, 0, 0]],
+        'numbers' => [['blocked' => 0, 'unlisted' => 1, 'sensitive' => 1], [0, 1, 1]],
+        'strings' => [['blocked' => '1', 'unlisted' => '0', 'sensitive' => '1'], [1, 0, 1]],
+    ]);
 
-        app(AdminController::class)->postInstanceCreateNewApi($request);
+    it('needs every flag and at least one restriction', function () {
+        $this->postJson('/api/v1.2/admin/servers', ['domain' => 'flags.example'])
+            ->assertJsonValidationErrors(['blocked', 'unlisted', 'sensitive']);
 
-        $instance = Instance::whereDomain('banned.example')->firstOrFail();
-        expect((int) $instance->banned)->toBe(1);
-        expect((int) $instance->auto_cw)->toBe(1);
-        expect((int) $instance->unlisted)->toBe(1);
+        $this->postJson('/api/v1.2/admin/servers', ['domain' => 'flags.example', 'blocked' => false, 'unlisted' => false, 'sensitive' => false])
+            ->assertUnprocessable();
+
+        expect(Instance::whereDomain('flags.example')->exists())->toBeFalse();
     });
 });
 
-describe('autospam custom tokens', function () {
-    it('falls back to the column defaults when weight and active are not sent', function () {
-        $request = Request::create('/i/admin/api/autospam/tokens/store', 'POST', [
-            'token' => 'free-money',
-            'category' => 'spam',
-        ]);
-
-        app(AdminController::class)->saveNewAutospamCustomTokensApi($request);
+describe('autospam words', function () {
+    it('stores the weight and active flag', function () {
+        $this->postJson('/api/v1.2/admin/autospam/words', ['token' => 'free-money', 'category' => 'spam', 'weight' => 3, 'active' => false])
+            ->assertCreated();
 
         $token = AutospamCustomTokens::whereToken('free-money')->firstOrFail();
-        expect((int) $token->weight)->toBe(1);
-        expect((int) $token->active)->toBe(0);
+
+        expect((int) $token->weight)->toBe(3)
+            ->and((int) $token->active)->toBe(0);
     });
 
     it('rejects a non numeric weight', function () {
-        $request = Request::create('/i/admin/api/autospam/tokens/store', 'POST', [
-            'token' => 'bad-weight',
-            'weight' => ['1'],
-            'category' => 'spam',
-            'active' => true,
-        ]);
+        $this->postJson('/api/v1.2/admin/autospam/words', ['token' => 'bad-weight', 'category' => 'spam', 'weight' => ['1'], 'active' => true])
+            ->assertJsonValidationErrors('weight');
 
-        app(AdminController::class)->saveNewAutospamCustomTokensApi($request);
-    })->throws(ValidationException::class);
+        expect(AutospamCustomTokens::count())->toBe(0);
+    });
 });

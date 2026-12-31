@@ -1,10 +1,8 @@
 <?php
 
-use App\Http\Controllers\AdminController;
 use App\Models\CustomEmoji;
 use App\Services\CustomEmojiService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
@@ -37,7 +35,8 @@ it('forgets the per-shortcode scan cache when an emoji is deleted', function () 
     // Warm the per-shortcode cache with a non-null tag.
     expect(CustomEmoji::scan('hello :boom:', false))->toHaveCount(1);
 
-    (new AdminController)->customEmojiDelete(new Request, $emoji->id);
+    actingAsAdminApi();
+    $this->deleteJson("/api/v1.2/admin/emoji/{$emoji->id}")->assertOk();
 
     expect(CustomEmoji::count())->toBe(0);
     // The deleted emoji must stop rendering immediately.
@@ -56,7 +55,8 @@ it('forgets the global API cache when an emoji is toggled', function () {
     $before = collect(json_decode(CustomEmojiService::all(), true))->firstWhere('shortcode', 'spark');
     expect($before['visible_in_picker'])->toBeTrue();
 
-    (new AdminController)->customEmojiToggleActive(new Request, $emoji->id);
+    actingAsAdminApi();
+    $this->patchJson("/api/v1.2/admin/emoji/{$emoji->id}", ['enabled' => false])->assertOk();
 
     $after = collect(json_decode(CustomEmojiService::all(), true))->firstWhere('shortcode', 'spark');
     expect($after['visible_in_picker'])->toBeFalse();
