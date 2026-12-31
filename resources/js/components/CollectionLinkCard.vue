@@ -69,7 +69,7 @@ function cellHidden(thumb: CollectionThumbnail): boolean {
         </span>
         <RouterLink
           :to="to"
-          class="inline-flex h-10 shrink-0 items-center rounded-full bg-ink px-[18px] text-small font-semibold text-bg"
+          class="inline-flex h-10 shrink-0 items-center rounded-full bg-primary px-[18px] text-small font-semibold text-on-primary"
         >
           Open
         </RouterLink>

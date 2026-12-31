@@ -279,7 +279,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               <button
                 v-if="appealCopy(appeal.type).approve"
                 type="button"
-                class="h-12 rounded-full bg-ink px-5 font-semibold text-bg disabled:opacity-40"
+                class="h-12 rounded-full bg-primary px-5 font-semibold text-on-primary disabled:opacity-40"
                 :disabled="!!pending || !appeal.can_approve"
                 @click="decide(appeal, 'approve')"
               >

@@ -1,10 +1,30 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import AdminSwitchRow from '@/components/admin/AdminSwitchRow.vue'
 import FormField from '@/components/FormField.vue'
 import { numberProxy, useSettingsForm } from '@/composables/useSettingsForm'
-import { inputClass, selectClass } from '@/utils/form'
+import { inputClass, selectClass, textButton } from '@/utils/form'
 
-const { data, form } = useSettingsForm()
+const { base, data, form } = useSettingsForm()
+
+const leaving = computed(() => form.value.storage.source !== base.value.storage.source)
+const note = computed(() => {
+  if (leaving.value) {
+    return 'Save to go back to the S3 settings in .env.'
+  }
+  if (base.value.storage.source === 'env') {
+    return 'These come from .env. Save a change here and uploads use these settings instead. They are checked with a test upload first.'
+  }
+  if (base.value.storage.source === 'settings' && data.value.storage.env_ready) {
+    return 'Uploads use the settings saved here. The ones in .env are ignored.'
+  }
+  return 'The credentials are checked with a test upload before they are saved.'
+})
+
+function useEnv() {
+  form.value.storage.cloud = { ...base.value.storage.cloud }
+  form.value.storage.source = 'env'
+}
 
 const storageGb = numberProxy(
   () => Math.round(form.value.storage.max_account_size / 10000) / 100,
@@ -24,7 +44,7 @@ const storageGb = numberProxy(
           role="radio"
           :aria-checked="form.storage.primary === where"
           class="h-10 rounded-full px-4 text-small font-semibold disabled:opacity-40"
-          :class="form.storage.primary === where ? 'bg-ink text-bg' : 'text-ink-soft hover:bg-tile'"
+          :class="form.storage.primary === where ? 'bg-primary text-on-primary' : 'text-ink-soft hover:bg-tile'"
           :disabled="where === 'cloud' && !data.storage.cloud_ready && !form.storage.cloud.key"
           @click="form.storage.primary = where"
         >
@@ -39,13 +59,21 @@ const storageGb = numberProxy(
         }}
       </span>
     </div>
-    <fieldset class="m-0 flex flex-col gap-3 rounded-[20px] bg-surface p-4">
+    <fieldset class="m-0 flex flex-col gap-3 rounded-[20px] bg-surface p-4" data-storage-cloud>
       <legend class="sr-only">Cloud storage</legend>
-      <div class="flex flex-col">
+      <div class="flex flex-col items-start">
         <span class="font-semibold">Cloud storage ({{ data.storage.cloud_disk === 'spaces' ? 'Spaces' : 'S3' }})</span>
-        <span class="text-small text-mute">The credentials are checked with a test upload before they are saved.</span>
+        <span class="text-small text-mute">{{ note }}</span>
+        <button
+          v-if="!leaving && base.storage.source === 'settings' && data.storage.env_ready"
+          type="button"
+          :class="textButton"
+          @click="useEnv"
+        >
+          Use .env instead
+        </button>
       </div>
-      <div class="grid gap-3 sm:grid-cols-2">
+      <div class="grid gap-3 sm:grid-cols-2" :inert="leaving" :class="leaving ? 'opacity-40' : ''">
         <FormField label="Access key" for="st-s3-key">
           <input id="st-s3-key" v-model="form.storage.cloud.key" autocomplete="off" :class="inputClass" />
         </FormField>

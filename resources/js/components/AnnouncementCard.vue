@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import { LOGO_GRADIENT } from '@/lib/landingLayouts'
 import type { AnnouncementStyle } from '@/types/pixelfed'
 
@@ -170,7 +170,7 @@ const closeButton = computed(() => [
         aria-hidden="true"
         class="flex size-10 shrink-0 items-center justify-center rounded-full bg-tile"
       >
-        <img :src="markUrl" alt="" class="size-7 dark:invert" />
+        <BrandLogo class="size-7" />
       </span>
 
       <span class="flex min-w-0 flex-1 flex-col gap-1">

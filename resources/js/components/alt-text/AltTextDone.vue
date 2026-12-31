@@ -28,7 +28,7 @@ const required = computed(() => media.data.value?.media_descriptions)
       {{ counts.total ? t('webui.alt_text.done') : t('webui.alt_text.none') }}
     </p>
     <template v-if="counts.total">
-      <div aria-hidden="true" class="mt-5 h-3 rounded-full bg-ink" />
+      <div aria-hidden="true" class="mt-5 h-3 rounded-full bg-primary" />
       <p class="mt-3.5 text-[15px] text-ink-soft">
         {{ t('webui.alt_text.done_text', { count: count(counts.total) }, counts.total) }}
       </p>

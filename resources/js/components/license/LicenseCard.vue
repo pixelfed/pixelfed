@@ -74,7 +74,7 @@ async function copy() {
         <button
           type="button"
           class="flex h-[30px] shrink-0 items-center gap-1.5 rounded-full px-3 text-caption font-bold"
-          :class="dark ? 'bg-[#f5f5f7] text-black' : 'bg-ink text-bg'"
+          :class="dark ? 'bg-[#f5f5f7] text-black' : 'bg-primary text-on-primary'"
           :aria-label="copied ? 'Credit copied' : 'Copy credit'"
           @click="copy"
         >

@@ -198,7 +198,7 @@ const pillButton =
         <div class="flex gap-2">
           <button
             type="button"
-            :class="[pillButton, 'bg-ink text-bg']"
+            :class="[pillButton, 'bg-primary text-on-primary']"
             :disabled="acting === member.account.id"
             @click="respond(member, 'approve')"
           >

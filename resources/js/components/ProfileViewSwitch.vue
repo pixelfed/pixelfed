@@ -44,7 +44,7 @@ const options = computed(() => {
       class="flex size-touch items-center justify-center"
       :class="
         variant === 'dock'
-          ? ['rounded-full', model === option.key ? 'bg-ink text-bg' : 'hover:bg-screen']
+          ? ['rounded-full', model === option.key ? 'bg-primary text-on-primary' : 'hover:bg-screen']
           : ['rounded-xl', model === option.key ? 'bg-tile' : 'text-mute hover:bg-tile']
       "
       @click="model = option.key"

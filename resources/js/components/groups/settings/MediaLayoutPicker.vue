@@ -27,7 +27,7 @@ const block = 'rounded-[3px] bg-ink/25'
       <span
         aria-hidden="true"
         class="size-5 shrink-0 rounded-full"
-        :class="model === option.value ? 'border-[6px] border-ink' : 'border-[1.5px] border-edge'"
+        :class="model === option.value ? 'border-[6px] border-primary' : 'border-[1.5px] border-edge'"
       />
       <span class="flex min-w-0 flex-1 flex-col leading-[1.3]">
         <span class="font-semibold">{{ option.title }}</span>

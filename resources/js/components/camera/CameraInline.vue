@@ -24,7 +24,7 @@ const lens = computed(() => cameraSubtitle(props.camera))
       :aria-expanded="open"
       :aria-controls="id"
       class="flex min-h-9 max-w-full items-center gap-2 self-start rounded-full py-1.5 pr-3 pl-2.5 text-small transition-colors"
-      :class="open ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'"
+      :class="open ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-screen'"
       @click="open = !open"
     >
       <AppIcon name="camera-outline" :size="16" class="shrink-0" />

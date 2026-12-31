@@ -121,7 +121,7 @@ const chip =
             v-for="entry in kinds"
             :key="entry.key ?? 'all'"
             type="button"
-            :class="[chip, kind === entry.key ? 'bg-ink text-bg' : 'bg-tile']"
+            :class="[chip, kind === entry.key ? 'bg-primary text-on-primary' : 'bg-tile']"
             :aria-pressed="kind === entry.key"
             @click="setFilter({ kind: entry.key })"
           >

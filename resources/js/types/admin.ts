@@ -1,3 +1,4 @@
+import type { Brand, BrandLogoStyle } from '@/lib/brand'
 import type { LandingLayoutKey, LandingLayouts } from '@/lib/landingLayouts'
 import type {
   Account,
@@ -1828,6 +1829,8 @@ export interface SettingsStorage {
   primary: 'local' | 'cloud'
   cloud_disk: string
   cloud_ready: boolean
+  source: 'env' | 'settings' | null
+  env_ready: boolean
   cloud: SettingsCloud
   enforce_limit: boolean
   max_account_size: number
@@ -1864,8 +1867,53 @@ export interface SettingsEmails {
   daily_limit: number
 }
 
+export type BrandLevel = 'buttons' | 'panels' | 'full'
+
+export type BrandTile = 'favicon' | 'app' | 'link' | 'email' | 'wide' | 'banner' | 'login' | 'avatar'
+
+export type BrandSlot = 'logo' | 'logo_dark' | 'icon' | 'icon_dark' | BrandTile
+
+export interface SettingsBranding {
+  logo: BrandLogoStyle
+  color: string
+  level: BrandLevel
+  login_layout: 'side' | 'behind'
+}
+
+export interface AdminBrand {
+  images: Record<Exclude<BrandSlot, 'icon' | 'icon_dark'>, string | null>
+  round: { logo: boolean; logo_dark: boolean }
+  tones: Record<string, number>
+  icon_key: string | null
+  icon_stale: boolean
+  cloud: { ready: boolean; on: boolean; host: string | null; slots: BrandSlot[] }
+  css: string
+  page: Brand
+}
+
+export interface BrandUpdate {
+  brand: AdminBrand
+  banner: string | null
+  warning: string | null
+}
+
+interface BrandScheme {
+  page: Record<string, string>
+  bar: Record<string, string> | null
+}
+
+export interface BrandColorPreview {
+  color: string
+  levels: Record<BrandLevel, { light: BrandScheme; dark: BrandScheme }>
+  text: 'light' | 'dark'
+  outlined: boolean
+  red: boolean
+}
+
 export interface AdminSettings {
   banner: string | null
+  branding: SettingsBranding
+  brand: AdminBrand
   general: SettingsGeneral
   appearance: SettingsAppearance
   landing: SettingsLanding
@@ -1896,6 +1944,7 @@ export interface AdminSettings {
 export type SettingsSection =
   | 'general'
   | 'landing'
+  | 'branding'
   | 'appearance'
   | 'registration'
   | 'media'
@@ -1907,6 +1956,7 @@ export type SettingsSection =
 
 export type SettingsUpdate = Partial<{
   general: Partial<SettingsGeneral>
+  branding: Partial<SettingsBranding>
   appearance: Partial<SettingsAppearance>
   landing: Partial<SettingsLanding>
   registration: Partial<SettingsRegistration>
@@ -1914,7 +1964,7 @@ export type SettingsUpdate = Partial<{
   federation: Partial<SettingsFederation>
   moderation: Partial<SettingsModeration>
   emails: Partial<SettingsEmails>
-  storage: Partial<Omit<SettingsStorage, 'cloud_disk' | 'cloud_ready'>>
+  storage: Partial<Omit<SettingsStorage, 'cloud_disk' | 'cloud_ready' | 'env_ready'>>
   advanced: Partial<SettingsAdvanced>
 }>
 

@@ -373,7 +373,7 @@ onBeforeUnmount(() => {
         <p
           v-if="text"
           class="rounded-[20px] px-3.5 py-2.5 text-[15px] leading-[1.4] text-pretty wrap-anywhere whitespace-pre-line"
-          :class="message.is_author ? 'bg-ink text-bg' : surface === 'bg' ? 'bg-bg' : 'bg-tile'"
+          :class="message.is_author ? 'bg-primary text-on-primary' : surface === 'bg' ? 'bg-bg' : 'bg-tile'"
         >
           <MessageText :text="tr.text.value ?? text" :emojis="message.emojis" :groups="message.groups" />
         </p>

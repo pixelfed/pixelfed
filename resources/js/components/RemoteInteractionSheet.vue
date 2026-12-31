@@ -276,7 +276,7 @@ const secondaryBlock =
           <button type="submit" :class="[primaryBlockButton, 'gap-2']" :disabled="checking || !handle.trim()">
             <span
               v-if="checking"
-              class="size-4 animate-spin rounded-full border-2 border-bg/40 border-t-bg"
+              class="size-4 animate-spin rounded-full border-2 border-on-primary/40 border-t-on-primary"
               aria-hidden="true"
             />
             {{ checking ? 'Checking' : 'Continue' }}
@@ -382,7 +382,7 @@ const secondaryBlock =
           <span class="min-w-0 flex-1 truncate text-mute">{{ link }}</span>
           <button
             type="button"
-            class="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-ink px-3 font-semibold text-bg"
+            class="flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 font-semibold text-on-primary"
             @click="copy(link, 'link')"
           >
             <AppIcon :name="copied === 'link' ? 'checkmark' : 'copy-outline'" :size="14" />

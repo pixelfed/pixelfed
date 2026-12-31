@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import { brand } from '@/lib/brand'
 import { appConfig } from '@/lib/config'
 import { usePwaInstall } from '@/lib/pwa'
 import type { IconName } from '@/utils/ionicons'
@@ -29,7 +30,11 @@ const steps = computed<{ icon: IconName; before: string; strong: string; after: 
     <div class="flex w-full flex-col gap-5 rounded-2xl bg-surface p-6" data-install-guide>
       <header class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
-          <img src="/img/pwa/apple-touch-icon.png" alt="" class="size-12 rounded-[12px] ring-1 ring-line" />
+          <img
+            :src="brand.images.touch ?? '/img/pwa/apple-touch-icon.png'"
+            alt=""
+            class="size-12 rounded-[12px] ring-1 ring-line"
+          />
           <div class="flex flex-col leading-[1.3]">
             <h2 class="text-[17px] font-semibold">Install {{ appConfig.name }}</h2>
             <p class="text-small text-mute">

@@ -197,7 +197,7 @@ function actionAria(row: Row): string {
 
 function actionClass(row: Row): string {
   if (row.state === 'add') {
-    return 'bg-ink px-3.5 text-bg'
+    return 'bg-primary px-3.5 text-on-primary'
   }
   if (row.asking) {
     return 'bg-like px-3.5 text-white'
@@ -371,7 +371,7 @@ onBeforeUnmount(() => clearTimeout(askTimer))
             </p>
             <button
               type="button"
-              class="mt-3 h-11 w-full rounded-full bg-ink text-[15px] font-semibold text-bg"
+              class="mt-3 h-11 w-full rounded-full bg-primary text-[15px] font-semibold text-on-primary"
               @click="emit('create')"
             >
               Create a starter kit

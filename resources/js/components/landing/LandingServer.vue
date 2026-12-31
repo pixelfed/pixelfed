@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 import type { Landing } from '@/api/instance'
-import markUrl from '@/assets/pixelfed-mark.png'
+import BrandLogo from '@/components/BrandLogo.vue'
 import GuestHeader from '@/components/GuestHeader.vue'
 import LandingActions from '@/components/landing/LandingActions.vue'
 import LandingCount from '@/components/landing/LandingCount.vue'
@@ -11,6 +11,7 @@ import LandingPhotoTile from '@/components/landing/LandingPhotoTile.vue'
 import LandingSideCreators from '@/components/landing/LandingSideCreators.vue'
 import LandingSideGuidelines from '@/components/landing/LandingSideGuidelines.vue'
 import { useLandingContent } from '@/composables/useLandingContent'
+import { brand } from '@/lib/brand'
 import { LANDING_GRADIENT } from '@/lib/landingLayouts'
 import { formatCount } from '@/utils/format'
 
@@ -54,20 +55,29 @@ const showAside = computed(() => showCreators.value || showGuidelines.value)
 
     <main class="mx-auto flex w-full max-w-[75rem] flex-1 flex-col gap-14 px-4 pt-2 pb-8 sm:px-6">
       <section aria-labelledby="landing-headline" class="flex flex-col">
-        <div class="relative" :class="on('banner') ? 'pb-11 sm:pb-[54px]' : ''">
+        <div class="relative" :class="on('banner') && brand.logo !== 'none' ? 'pb-11 sm:pb-[54px]' : ''">
           <div
             v-if="on('banner')"
             data-landing-banner
             class="aspect-[2/1] w-full overflow-hidden rounded-[24px] bg-tile sm:aspect-auto sm:h-[300px] sm:rounded-[32px]"
           >
-            <img v-if="banner" :src="banner" alt="" class="size-full object-cover" @error="dropBanner" />
+            <img
+              v-if="banner"
+              :src="banner"
+              :srcset="brand.images.banner?.srcset"
+              sizes="(min-width: 1200px) 1152px, 100vw"
+              alt=""
+              class="size-full object-cover"
+              @error="dropBanner"
+            />
             <div v-else aria-hidden="true" class="size-full" :style="{ background: LANDING_GRADIENT }" />
           </div>
           <span
+            v-if="brand.logo !== 'none'"
             class="flex size-[84px] items-center justify-center rounded-[26px] bg-bg sm:size-[108px] sm:rounded-[32px]"
             :class="on('banner') ? 'absolute bottom-0 left-3 sm:left-7' : ''"
           >
-            <img :src="markUrl" alt="" class="size-14 sm:size-[72px] dark:invert" />
+            <BrandLogo class="size-14 sm:size-[72px]" />
           </span>
         </div>
 

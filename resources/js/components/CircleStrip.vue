@@ -155,7 +155,7 @@ watch(
           class="relative flex shrink-0 flex-col justify-between text-left"
           :class="[
             compact ? 'h-[100px] w-28 rounded-[18px] p-2.5' : 'h-[124px] w-[132px] rounded-[20px] p-3',
-            circle.id === active ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover',
+            circle.id === active ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-hover',
             circle.muted && circle.id !== active ? 'opacity-60' : '',
           ]"
           @click="choose(circle)"

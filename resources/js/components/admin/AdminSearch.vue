@@ -77,7 +77,9 @@ const pages = computed<Result[]>(() => {
     }))
   if (needle && nav.some((section) => section.items.some((item) => item.key === 'settings'))) {
     found.push(
-      ...SETTINGS_SECTIONS.filter(({ label }) => `${label} settings`.toLowerCase().includes(needle)).map((item) => ({
+      ...SETTINGS_SECTIONS.filter(({ label, hint }) =>
+        `${label} settings ${hint('')}`.toLowerCase().includes(needle),
+      ).map((item) => ({
         id: `settings-${item.key}`,
         group: 'Pages',
         label: item.label,

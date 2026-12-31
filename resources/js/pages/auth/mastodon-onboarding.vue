@@ -20,6 +20,7 @@ import AuthCard from '@/components/auth/AuthCard.vue'
 import Avatar from '@/components/Avatar.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import FormField from '@/components/FormField.vue'
+import { brand } from '@/lib/brand'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage, getValidationErrors } from '@/lib/http'
 import type { MastodonFollowing, MastodonProfile } from '@/types/auth'
@@ -34,7 +35,7 @@ const STEPS: Step[] = ['welcome', 'username', 'profile', 'following', 'account',
 const NAME_MAX = 30
 const BIO_MAX = 500
 const PASSWORD_MIN = 8
-const DEFAULT_AVATAR = '/storage/avatars/default.jpg'
+const DEFAULT_AVATAR = brand.images.avatar ?? '/storage/avatars/default.jpg'
 
 const phase = ref<Phase>('checking')
 const heading = ref<HTMLElement | null>(null)
@@ -440,7 +441,10 @@ const stepTitles: Record<Step, string> = {
         aria-valuemax="100"
         aria-label="Account setup progress"
       >
-        <div class="h-full rounded-full bg-ink transition-[width] duration-500" :style="{ width: `${progress}%` }" />
+        <div
+          class="h-full rounded-full bg-primary transition-[width] duration-500"
+          :style="{ width: `${progress}%` }"
+        />
       </div>
       <p class="text-caption text-mute">Please keep this page open.</p>
     </div>
@@ -451,7 +455,7 @@ const stepTitles: Record<Step, string> = {
           v-for="(item, index) in STEPS"
           :key="item"
           class="h-1 flex-1 rounded-full transition-colors"
-          :class="index <= stepIndex ? 'bg-ink' : 'bg-line'"
+          :class="index <= stepIndex ? 'bg-primary' : 'bg-line'"
         />
       </div>
 
@@ -530,7 +534,7 @@ const stepTitles: Record<Step, string> = {
           <Avatar :src="avatarUrl" :name="form.username" :size="44" />
           <label class="flex flex-1 cursor-pointer items-center justify-between gap-3 text-[15px]">
             <span>Use my Mastodon avatar</span>
-            <input v-model="form.importAvatar" type="checkbox" class="size-[18px] cursor-pointer accent-ink" />
+            <input v-model="form.importAvatar" type="checkbox" class="size-[18px] cursor-pointer accent-primary" />
           </label>
         </div>
       </div>
@@ -588,7 +592,7 @@ const stepTitles: Record<Step, string> = {
                   v-model="selected"
                   type="checkbox"
                   :value="account.url"
-                  class="size-[18px] shrink-0 cursor-pointer accent-ink"
+                  class="size-[18px] shrink-0 cursor-pointer accent-primary"
                 />
               </label>
             </li>

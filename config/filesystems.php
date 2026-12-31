@@ -71,6 +71,7 @@ return [
 
         's3' => [
             'driver' => 's3',
+            'admin_settings' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
             'secret' => env('AWS_SECRET_ACCESS_KEY'),
             'region' => env('AWS_DEFAULT_REGION'),
@@ -117,6 +118,7 @@ return [
 
         'spaces' => [
             'driver' => 's3',
+            'admin_settings' => 'spaces',
             'key' => env('DO_SPACES_KEY'),
             'secret' => env('DO_SPACES_SECRET'),
             'endpoint' => env('DO_SPACES_ENDPOINT'),

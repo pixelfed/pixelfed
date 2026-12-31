@@ -432,7 +432,7 @@ const tool =
             :value="zoom"
             aria-label="Zoom"
             :aria-valuetext="zoomLabel"
-            class="min-w-0 flex-1 accent-ink"
+            class="min-w-0 flex-1 accent-primary"
             data-avatar-zoom
             @input="onSlider"
           />
@@ -461,7 +461,7 @@ const tool =
         </button>
         <button
           type="button"
-          class="inline-flex h-touch items-center rounded-full bg-ink px-[22px] text-[15px] font-semibold text-bg disabled:opacity-40"
+          class="inline-flex h-touch items-center rounded-full bg-primary px-[22px] text-[15px] font-semibold text-on-primary disabled:opacity-40"
           :disabled="working"
           data-avatar-use
           @click="usePhoto"

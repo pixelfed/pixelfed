@@ -351,7 +351,7 @@ watch(lastPosted, (posted) => {
     <p class="text-pretty text-mute">The newest posts from hashtags you follow show up in this feed.</p>
     <RouterLink
       :to="{ name: 'search' }"
-      class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+      class="inline-flex h-touch items-center rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
     >
       Find hashtags
     </RouterLink>
@@ -365,7 +365,7 @@ watch(lastPosted, (posted) => {
     </p>
     <button
       type="button"
-      class="inline-flex h-touch items-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+      class="inline-flex h-touch items-center rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
       @click="openEditor()"
     >
       New circle
@@ -376,7 +376,7 @@ watch(lastPosted, (posted) => {
     <p class="text-mute">Your circles did not load.</p>
     <button
       type="button"
-      class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+      class="h-touch rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
       @click="circleQuery.refetch()"
     >
       Try again
@@ -387,7 +387,7 @@ watch(lastPosted, (posted) => {
     <p class="text-mute">Your hashtags did not load.</p>
     <button
       type="button"
-      class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+      class="h-touch rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
       @click="tagQuery.refetch()"
     >
       Try again
@@ -398,7 +398,7 @@ watch(lastPosted, (posted) => {
     <p class="text-mute">The feed did not load.</p>
     <button
       type="button"
-      class="h-touch rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+      class="h-touch rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
       @click="timeline.refetch()"
     >
       Try again

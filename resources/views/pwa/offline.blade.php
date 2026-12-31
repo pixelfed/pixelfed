@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="robots" content="noindex">
     <title>Offline · {{ $name }}</title>
-    <meta name="theme-color" content="#ffffff">
-    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <meta name="theme-color" content="{{ $themeColors['light'] }}">
+    <x-app-icons />
     <script>
         (function () {
             var theme = null;
@@ -17,25 +17,25 @@
             document.documentElement.dataset.theme = dark ? 'dark' : 'light';
             var meta = document.querySelector('meta[name="theme-color"]');
             if (meta) {
-                meta.setAttribute('content', dark ? '#0b0b0c' : '#ffffff');
+                meta.setAttribute('content', dark ? '{{ $themeColors['dark'] }}' : '{{ $themeColors['light'] }}');
             }
         })();
     </script>
     <style>
         :root {
-            --bg: #ffffff;
-            --ink: #111113;
-            --mute: #6e6e73;
-            --button: #111113;
-            --on-button: #ffffff;
+            --bg: var(--color-bg, #ffffff);
+            --ink: var(--color-ink, #111113);
+            --mute: var(--color-mute, #6e6e73);
+            --button: var(--color-primary, #111113);
+            --on-button: var(--color-on-primary, #ffffff);
         }
 
         [data-theme="dark"] {
-            --bg: #0b0b0c;
-            --ink: #f5f5f7;
-            --mute: #a1a1a6;
-            --button: #f5f5f7;
-            --on-button: #0b0b0c;
+            --bg: var(--color-bg, #0b0b0c);
+            --ink: var(--color-ink, #f5f5f7);
+            --mute: var(--color-mute, #a1a1a6);
+            --button: var(--color-primary, #f5f5f7);
+            --on-button: var(--color-on-primary, #0b0b0c);
         }
 
         * {
@@ -108,10 +108,15 @@
             cursor: pointer;
         }
     </style>
+    <x-brand-css />
 </head>
 <body>
     <main>
-        <div class="logo" aria-hidden="true">{!! str_replace('<svg ', '<svg viewBox="0 0 50 50" ', file_get_contents(public_path('img/pixelfed-icon-color.svg'))) !!}</div>
+        @if ($logo)
+            <img class="logo" src="{{ $logo }}" alt="">
+        @elseif (\App\Services\BrandingService::state()['logo'] !== 'none')
+            <div class="logo" aria-hidden="true"><x-auth.mark width="64" height="64" /></div>
+        @endif
         <h1>You’re offline</h1>
         <p>{{ $name }} can’t be reached right now. Check your connection and try again.</p>
         <button type="button" onclick="location.reload()">Try again</button>

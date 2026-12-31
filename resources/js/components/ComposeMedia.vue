@@ -634,7 +634,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
       </button>
       <button
         type="button"
-        class="h-10 rounded-full bg-ink px-[18px] text-small font-semibold text-bg disabled:opacity-40"
+        class="h-10 rounded-full bg-primary px-[18px] text-small font-semibold text-on-primary disabled:opacity-40"
         :disabled="sharing"
         @click="takeSwap"
       >
@@ -654,7 +654,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
       </span>
       <button
         type="button"
-        class="h-10 rounded-full bg-ink px-[18px] text-small font-semibold text-bg disabled:opacity-40"
+        class="h-10 rounded-full bg-primary px-[18px] text-small font-semibold text-on-primary disabled:opacity-40"
         :disabled="sharing"
         @click="moveItem(unseen, MASTODON_LIMIT - 1)"
       >

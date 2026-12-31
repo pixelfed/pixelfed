@@ -151,7 +151,11 @@ function submit() {
                   v-else
                   aria-hidden="true"
                   class="flex size-6 shrink-0 items-center justify-center rounded-full"
-                  :class="selected.includes(candidate.account.id) ? 'bg-ink text-bg' : 'border-[1.5px] border-edge'"
+                  :class="
+                    selected.includes(candidate.account.id)
+                      ? 'bg-primary text-on-primary'
+                      : 'border-[1.5px] border-edge'
+                  "
                 >
                   <AppIcon v-if="selected.includes(candidate.account.id)" name="checkmark" :size="15" />
                 </span>

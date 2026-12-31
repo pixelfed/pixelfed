@@ -7,7 +7,7 @@
 @php
     $classes = [
         'group inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold transition-opacity disabled:opacity-40 aria-busy:opacity-60',
-        'bg-ink text-bg' => $variant === 'primary',
+        'bg-primary text-on-primary' => $variant === 'primary',
         'border-[1.5px] border-ink text-ink' => $variant === 'secondary',
         'bg-tile text-ink' => $variant === 'quiet',
         'bg-like text-white' => $variant === 'danger',

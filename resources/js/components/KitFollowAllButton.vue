@@ -32,7 +32,7 @@ const tone = computed(() => {
   if (props.done) {
     return props.onTile ? 'border-[1.5px] border-line bg-surface' : 'border-[1.5px] border-line'
   }
-  return 'bg-ink text-bg'
+  return 'bg-primary text-on-primary'
 })
 </script>
 

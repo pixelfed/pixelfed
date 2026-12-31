@@ -85,7 +85,7 @@ useInfiniteScroll(sentinel, () => {
       </label>
       <button
         type="submit"
-        class="inline-flex h-11 shrink-0 items-center rounded-full bg-ink px-5 text-[15px] font-semibold text-bg disabled:opacity-40"
+        class="inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-5 text-[15px] font-semibold text-on-primary disabled:opacity-40"
         :disabled="!username.trim() || block.isPending.value"
       >
         {{ block.isPending.value ? 'Blocking' : 'Block' }}

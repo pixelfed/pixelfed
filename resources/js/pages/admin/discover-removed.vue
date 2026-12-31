@@ -87,7 +87,7 @@ function undo(row: AdminDiscoverRemoval) {
         type="button"
         :aria-pressed="kind === tab.key"
         class="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-small font-semibold"
-        :class="kind === tab.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+        :class="kind === tab.key ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
         :data-removed-kind="tab.key"
         @click="setQuery({ kind: tab.key === 'post' ? null : tab.key, page: null })"
       >

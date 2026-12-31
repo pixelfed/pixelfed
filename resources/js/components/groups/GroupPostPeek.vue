@@ -105,7 +105,7 @@ const reply = computed(() => props.post.top_comment ?? null)
         </button>
         <RouterLink
           :to="groupPostRoute(post.group_id, post.id)"
-          class="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink text-[15px] font-semibold text-bg"
+          class="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary text-[15px] font-semibold text-on-primary"
           data-peek-open
           @click="emit('open')"
         >

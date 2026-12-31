@@ -403,7 +403,7 @@ onBeforeUnmount(() => {
           </span>
           <span
             v-if="extra"
-            class="absolute -right-1.5 -bottom-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1.5 text-[11px] font-semibold text-bg ring-2 ring-surface"
+            class="absolute -right-1.5 -bottom-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-on-primary ring-2 ring-surface"
           >
             +{{ extra }}
           </span>

@@ -156,7 +156,9 @@ function submit(dryRun: boolean) {
               type="button"
               :aria-pressed="picked.includes(type)"
               class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
-              :class="picked.includes(type) ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+              :class="
+                picked.includes(type) ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'
+              "
               @click="toggleType(type)"
             >
               {{ RULE_TYPE_LABELS[type] }}

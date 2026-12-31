@@ -140,7 +140,7 @@ function submit() {
 }
 
 const primary =
-  'inline-flex h-touch items-center justify-center rounded-full bg-ink px-7 text-[15px] font-semibold text-bg disabled:opacity-40'
+  'inline-flex h-touch items-center justify-center rounded-full bg-primary px-7 text-[15px] font-semibold text-on-primary disabled:opacity-40'
 </script>
 
 <template>
@@ -185,7 +185,7 @@ const primary =
               <span class="flex-1">{{ option.label }}</span>
               <span
                 aria-hidden="true"
-                class="flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-edge peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg"
+                class="flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-edge peer-checked:border-primary peer-checked:bg-primary peer-checked:text-on-primary"
               >
                 <AppIcon v-if="reason === option.value" name="checkmark" :size="14" />
               </span>

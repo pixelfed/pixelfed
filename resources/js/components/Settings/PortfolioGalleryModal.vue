@@ -75,7 +75,7 @@ function toggle(id: string) {
               </span>
               <span
                 class="flex size-6 shrink-0 items-center justify-center rounded-full border-[1.5px]"
-                :class="picked.includes(collection.id) ? 'border-ink bg-ink text-bg' : 'border-edge'"
+                :class="picked.includes(collection.id) ? 'border-primary bg-primary text-on-primary' : 'border-edge'"
               >
                 <AppIcon v-if="picked.includes(collection.id)" name="checkmark" :size="14" />
               </span>

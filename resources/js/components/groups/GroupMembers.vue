@@ -126,7 +126,7 @@ const small = 'inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[14p
             </button>
             <button
               type="button"
-              :class="[small, 'bg-ink text-bg']"
+              :class="[small, 'bg-primary text-on-primary']"
               :disabled="acting === member.account.id"
               @click="respond(member, 'approve')"
             >

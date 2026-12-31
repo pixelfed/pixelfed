@@ -360,7 +360,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           type="button"
           :aria-pressed="!queueFilter"
           class="inline-flex h-9 items-center rounded-full px-3.5 text-caption font-semibold"
-          :class="!queueFilter ? 'bg-ink text-bg' : 'border border-edge text-ink-soft'"
+          :class="!queueFilter ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft'"
           @click="filterQueue(null)"
         >
           All queues
@@ -371,7 +371,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           type="button"
           :aria-pressed="queueFilter === q.name"
           class="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-caption font-semibold"
-          :class="queueFilter === q.name ? 'bg-ink text-bg' : 'border border-edge text-ink-soft'"
+          :class="queueFilter === q.name ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft'"
           @click="filterQueue(q.name)"
         >
           {{ q.name }}

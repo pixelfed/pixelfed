@@ -1,5 +1,6 @@
 @php
     $meta ??= \App\Services\WebUiMeta::basic();
+    $themeColors = \App\Services\BrandingService::themeColors();
 @endphp
 <!doctype html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -40,8 +41,8 @@
     <link rel="{{ $link['rel'] }}"{!! isset($link['type']) ? ' type="'.e($link['type']).'"' : '' !!} href="{{ $link['href'] }}"{!! isset($link['title']) ? ' title="'.e($link['title']).'"' : '' !!}>
 @endforeach
     <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="{{ $themeColors['light'] }}" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="{{ $themeColors['dark'] }}" media="(prefers-color-scheme: dark)">
     <x-app-icons :manifest="true" />
     <script>
         (function () {
@@ -57,7 +58,7 @@
             root.dataset.layout = layout === 'dock' ? 'dock' : 'rail';
             if (theme === 'light' || theme === 'dark') {
                 document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
-                    meta.setAttribute('content', dark ? '#0b0b0c' : '#ffffff');
+                    meta.setAttribute('content', dark ? '{{ $themeColors['dark'] }}' : '{{ $themeColors['light'] }}');
                     meta.removeAttribute('media');
                 });
                 document.querySelector('meta[name="color-scheme"]').setAttribute('content', theme);
@@ -65,12 +66,14 @@
         })();
     </script>
     @vite(['resources/css/app.css', 'resources/js/main.ts'])
+    <x-brand-css />
 </head>
 <body>
     <div
         id="app"
         data-base="{{ $base ?? '/' }}"
         data-name="{{ $meta->siteName }}"
+        data-brand="{{ json_encode(\App\Services\BrandingService::frontend(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}"
         data-domain="{{ config('pixelfed.domain.app') }}"
         data-guest="{{ auth()->check() ? '0' : '1' }}"
         data-landing="{{ auth()->check() ? '' : \App\Services\LandingLayoutService::layout() }}"

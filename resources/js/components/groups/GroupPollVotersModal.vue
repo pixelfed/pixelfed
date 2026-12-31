@@ -76,7 +76,7 @@ function onScroll(event: Event) {
           :aria-controls="`${uid}-panel`"
           :tabindex="choice === index ? 0 : -1"
           class="flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap"
-          :class="choice === index ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'"
+          :class="choice === index ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-screen'"
           data-poll-voters-tab
           @click="choice = index"
         >

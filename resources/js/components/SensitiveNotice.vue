@@ -34,7 +34,7 @@ const body = computed(() =>
     : `Moderators marked ${who.value} as sensitive.`,
 )
 const primary =
-  'inline-flex h-touch items-center justify-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg'
+  'inline-flex h-touch items-center justify-center rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary'
 const secondary =
   'inline-flex h-touch items-center justify-center rounded-full border-[1.5px] border-ink px-[18px] text-[15px] font-semibold text-ink'
 </script>

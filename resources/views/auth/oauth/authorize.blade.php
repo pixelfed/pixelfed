@@ -55,7 +55,7 @@
 @section('content')
     <div class="mb-6 flex items-center justify-center" aria-hidden="true">
         @if ($official)
-            <img src="/img/pixelfed-icon-color.svg" alt="" width="64" height="64" class="size-16 rounded-2xl">
+            <x-auth.mark width="64" height="64" />
         @else
             <div class="flex size-16 items-center justify-center rounded-2xl bg-ink font-display text-[26px] font-bold text-bg">{{ mb_strtoupper(mb_substr($client->name, 0, 1)) }}</div>
         @endif

@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import markUrl from '@/assets/pixelfed-mark.png'
-import { appConfig } from '@/lib/config'
+import BrandLogo from '@/components/BrandLogo.vue'
+import { useWideLogo } from '@/composables/useWideLogo'
+import { brand } from '@/lib/brand'
 
 withDefaults(defineProps<{ wide?: boolean }>(), { wide: false })
+
+const wideLogo = useWideLogo('page')
 </script>
 
 <template>
@@ -11,8 +14,18 @@ withDefaults(defineProps<{ wide?: boolean }>(), { wide: false })
   >
     <div class="flex w-full flex-1 flex-col items-center sm:justify-center">
       <a href="/" class="mb-8 flex flex-col items-center gap-3 rounded-2xl">
-        <img :src="markUrl" alt="" class="size-12 dark:invert" />
-        <span class="font-display text-title-sm">{{ appConfig.name }}</span>
+        <img
+          v-if="wideLogo"
+          :src="wideLogo.src"
+          :width="wideLogo.width"
+          :height="wideLogo.height"
+          :alt="brand.name"
+          class="h-12 w-auto max-w-[240px] object-contain"
+        />
+        <template v-else>
+          <BrandLogo class="size-12" />
+          <span class="font-display text-title-sm">{{ brand.name }}</span>
+        </template>
       </a>
 
       <main

@@ -860,7 +860,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
             <div class="flex items-center gap-3">
               <button
                 type="submit"
-                class="inline-flex h-11 items-center rounded-full bg-ink px-5 font-semibold text-bg disabled:opacity-40"
+                class="inline-flex h-11 items-center rounded-full bg-primary px-5 font-semibold text-on-primary disabled:opacity-40"
                 :disabled="!noteText.trim() || notes.add.isPending.value"
               >
                 {{ notes.add.isPending.value ? 'Saving' : 'Save note' }}
@@ -940,7 +940,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
               role="radio"
               :aria-checked="suspendLength === option.key"
               class="h-9 rounded-full px-4 text-small font-semibold"
-              :class="suspendLength === option.key ? 'bg-ink text-bg' : 'bg-tile hover:bg-screen'"
+              :class="suspendLength === option.key ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-screen'"
               @click="suspendLength = option.key"
             >
               {{ option.label }}

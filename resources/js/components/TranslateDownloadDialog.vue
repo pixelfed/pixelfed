@@ -30,7 +30,7 @@ const title = computed(() =>
 )
 
 const secondary = 'inline-flex h-10 items-center rounded-full bg-tile px-5 text-[14.5px] font-semibold hover:bg-hover'
-const primary = 'inline-flex h-10 items-center rounded-full bg-ink px-5 text-[14.5px] font-semibold text-bg'
+const primary = 'inline-flex h-10 items-center rounded-full bg-primary px-5 text-[14.5px] font-semibold text-on-primary'
 </script>
 
 <template>
@@ -58,7 +58,7 @@ const primary = 'inline-flex h-10 items-center rounded-full bg-ink px-5 text-[14
           :aria-label="title"
           class="h-2 overflow-hidden rounded-full bg-tile"
         >
-          <div class="h-full bg-ink transition-[width] duration-200" :style="{ width: `${percent}%` }" />
+          <div class="h-full bg-primary transition-[width] duration-200" :style="{ width: `${percent}%` }" />
         </div>
         <p class="text-[13.5px] text-mute">
           {{ formatBytes(downloadPrompt.loaded) }} of {{ formatBytes(downloadPrompt.total) }} · from {{ host }}

@@ -200,7 +200,7 @@ onBeforeUnmount(() => clearTimeout(noticeTimer))
           type="button"
           :aria-pressed="chip.on"
           class="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-small font-semibold"
-          :class="chip.on ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+          :class="chip.on ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
           @click="pickChip(chip.key)"
         >
           {{ chip.label }}

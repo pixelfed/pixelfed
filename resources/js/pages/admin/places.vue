@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
           type="button"
           :aria-pressed="tab === t.key"
           class="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-small font-semibold"
-          :class="tab === t.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+          :class="tab === t.key ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
           @click="pickTab(t.key)"
         >
           {{ t.label }}

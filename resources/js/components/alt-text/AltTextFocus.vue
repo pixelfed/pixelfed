@@ -113,7 +113,7 @@ async function save(photo: AltTextPhoto) {
           <img :src="photo.preview_url" alt="" class="size-full object-cover" />
           <span
             v-if="queue.isSaved(photo)"
-            class="absolute right-1.5 bottom-1.5 flex size-6 items-center justify-center rounded-full bg-ink text-bg"
+            class="absolute right-1.5 bottom-1.5 flex size-6 items-center justify-center rounded-full bg-primary text-on-primary"
           >
             <AppIcon name="checkmark" :size="14" />
           </span>

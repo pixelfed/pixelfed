@@ -67,7 +67,7 @@ const profile = computed(() => (acct.value ? { name: 'profile', params: { userna
         </RouterLink>
         <button
           type="button"
-          class="inline-flex h-touch items-center justify-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+          class="inline-flex h-touch items-center justify-center rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
           @click="emit('compose')"
         >
           New message

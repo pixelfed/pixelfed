@@ -142,7 +142,7 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
       <button
         v-if="tag.data.value"
         type="button"
-        :class="[followClass, following ? 'border-[1.5px] border-ink' : 'bg-ink text-bg']"
+        :class="[followClass, following ? 'border-[1.5px] border-ink' : 'bg-primary text-on-primary']"
         :aria-pressed="following"
         @click="toggleFollow"
       >
@@ -174,7 +174,7 @@ const followClass = 'inline-flex h-touch items-center justify-center rounded-ful
           <button
             v-if="tag.data.value"
             type="button"
-            :class="[followClass, following ? 'border-[1.5px] border-ink' : 'bg-ink text-bg']"
+            :class="[followClass, following ? 'border-[1.5px] border-ink' : 'bg-primary text-on-primary']"
             :aria-pressed="following"
             @click="toggleFollow"
           >

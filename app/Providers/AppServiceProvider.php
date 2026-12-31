@@ -36,6 +36,7 @@ use App\Observers\UserFilterObserver;
 use App\Observers\UserObserver;
 use App\Policies\CustomFilterPolicy;
 use App\Services\AccountService;
+use App\Services\CloudDiskService;
 use App\Services\ConfigCacheService;
 use App\Services\EmbedService;
 use App\Services\LinkPreviews\LinkPreviewFetcher;
@@ -51,6 +52,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Queue\Events\JobFailed;
@@ -84,6 +86,10 @@ class AppServiceProvider extends ServiceProvider
         }
 
         ConfigCacheService::applyRuntime();
+
+        $this->callAfterResolving('filesystem', fn (FilesystemManager $disks) => $disks->extend('s3', fn ($app, array $config) => $disks->createS3Driver(
+            isset($config['admin_settings']) ? CloudDiskService::config($config['admin_settings']) : $config
+        )));
 
         ResetPassword::toMailUsing(fn (User $user, string $token): MailMessage => (new MailMessage)
             ->subject(__('emails.reset.subject'))

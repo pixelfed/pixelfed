@@ -40,7 +40,7 @@ class WebUiMeta
             ?: self::text(config_cache('app.description'))
             ?: 'Photo sharing with no ads and no third-party tracking, powered by Pixelfed.';
 
-        $banner = config_cache('app.banner_image');
+        $banner = BrandingService::image('link', 'share') ?? config_cache('app.banner_image');
 
         return new PageMeta(
             title: self::title(),

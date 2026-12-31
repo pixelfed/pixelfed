@@ -98,7 +98,7 @@ onBeforeUnmount(() => clearInterval(timer))
             role="radio"
             :aria-checked="preference === option.key"
             class="flex h-touch flex-1 basis-0 items-center justify-center gap-2 rounded-full text-[15px] font-semibold"
-            :class="preference === option.key ? 'bg-ink text-bg' : ''"
+            :class="preference === option.key ? 'bg-primary text-on-primary' : ''"
             @click="pickTheme(option.key, $event)"
           >
             <AppIcon :name="option.icon" :size="18" />
@@ -122,7 +122,7 @@ onBeforeUnmount(() => clearInterval(timer))
             role="radio"
             :aria-checked="section.value === minutes"
             class="flex h-touch min-w-0 flex-1 basis-0 items-center justify-center rounded-full text-[15px] font-semibold whitespace-nowrap"
-            :class="section.value === minutes ? 'bg-ink text-bg' : ''"
+            :class="section.value === minutes ? 'bg-primary text-on-primary' : ''"
             @click="section.set(minutes)"
           >
             {{ minutesLabel(minutes) }}

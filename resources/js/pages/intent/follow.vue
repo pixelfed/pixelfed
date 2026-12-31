@@ -83,7 +83,7 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center rounded-ful
 
       <div class="mt-7 flex w-full flex-col gap-3">
         <template v-if="appConfig.guest">
-          <a :href="loginHereUrl()" :class="[big, 'bg-ink text-bg']">Log in to follow</a>
+          <a :href="loginHereUrl()" :class="[big, 'bg-primary text-on-primary']">Log in to follow</a>
           <button
             v-if="appConfig.intents"
             type="button"
@@ -99,7 +99,7 @@ const big = 'inline-flex h-[52px] w-full items-center justify-center rounded-ful
         <button
           v-else
           type="button"
-          :class="[big, state === 'none' ? 'bg-ink text-bg' : 'border-[1.5px] border-ink']"
+          :class="[big, state === 'none' ? 'bg-primary text-on-primary' : 'border-[1.5px] border-ink']"
           :aria-pressed="state !== 'none'"
           :disabled="relationship.isPending.value"
           @click="toggle(data)"

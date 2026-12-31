@@ -341,7 +341,7 @@ onBeforeUnmount(() => {
           type="button"
           :aria-pressed="filter === f.key"
           class="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-caption font-semibold"
-          :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft'"
+          :class="filter === f.key ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft'"
           @click="pickFilter(f.key)"
         >
           {{ f.label }}
@@ -454,7 +454,7 @@ onBeforeUnmount(() => {
                 <span v-else-if="app.status === 'pending'" class="inline-flex items-center gap-1">
                   <button
                     type="button"
-                    class="h-9 rounded-full bg-ink px-4 text-caption font-semibold text-bg disabled:opacity-40"
+                    class="h-9 rounded-full bg-primary px-4 text-caption font-semibold text-on-primary disabled:opacity-40"
                     :aria-label="`Approve ${app.name}`"
                     :disabled="act.isPending.value"
                     @click="ask(app, 'approve')"

@@ -10,6 +10,7 @@ import LandingFooter from '@/components/landing/LandingFooter.vue'
 import LandingSideCreators from '@/components/landing/LandingSideCreators.vue'
 import LandingSideGuidelines from '@/components/landing/LandingSideGuidelines.vue'
 import { useLandingContent, type LandingPhoto } from '@/composables/useLandingContent'
+import { brand } from '@/lib/brand'
 import { LANDING_GRADIENT } from '@/lib/landingLayouts'
 import { formatCount, timeAgo } from '@/utils/format'
 
@@ -120,7 +121,7 @@ async function onTabKey(event: KeyboardEvent) {
             :aria-controls="`landing-panel-${tab.key}`"
             :tabindex="active.key === tab.key ? 0 : -1"
             class="inline-flex h-10 items-center rounded-full px-[18px] text-[15px] font-semibold transition-colors"
-            :class="active.key === tab.key ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+            :class="active.key === tab.key ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-hover'"
             @click="selected = tab.key"
           >
             {{ tab.label }}
@@ -192,7 +193,15 @@ async function onTabKey(event: KeyboardEvent) {
           :class="active ? 'max-lg:hidden' : ''"
         >
           <div class="h-[140px]">
-            <img v-if="banner" :src="banner" alt="" class="size-full object-cover" @error="dropBanner" />
+            <img
+              v-if="banner"
+              :src="banner"
+              :srcset="brand.images.banner?.srcset"
+              sizes="(min-width: 640px) 360px, 100vw"
+              alt=""
+              class="size-full object-cover"
+              @error="dropBanner"
+            />
             <div v-else aria-hidden="true" class="size-full" :style="{ background: LANDING_GRADIENT }" />
           </div>
           <div class="flex flex-col gap-3 p-6">

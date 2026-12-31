@@ -50,7 +50,7 @@
                         <span>{{ __('site.request_response_from_admins') }}</span>
                     </label>
                     <div>
-                        <button type="submit" class="inline-flex h-12 items-center justify-center rounded-full bg-ink px-7 text-[16px] font-semibold text-bg">{{ __('Send message') }}</button>
+                        <button type="submit" class="inline-flex h-12 items-center justify-center rounded-full bg-primary px-7 text-[16px] font-semibold text-bg">{{ __('Send message') }}</button>
                     </div>
                 </form>
             @else

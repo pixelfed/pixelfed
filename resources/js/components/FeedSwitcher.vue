@@ -184,7 +184,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
             :aria-checked="feed === 'tags' && tag === item.name"
             :title="`#${item.name}`"
             class="inline-flex h-[30px] max-w-full items-center rounded-full px-[11px] text-small font-semibold"
-            :class="feed === 'tags' && tag === item.name ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+            :class="feed === 'tags' && tag === item.name ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-hover'"
             @click="pickTag(item.name)"
           >
             <span class="truncate">#{{ item.name }}</span>
@@ -239,7 +239,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
             :aria-label="isNew(item) ? `${item.name}, new posts` : undefined"
             :title="item.name"
             class="inline-flex h-[30px] max-w-full items-center gap-1.5 rounded-full px-[11px] text-small font-semibold"
-            :class="activeCircle === item.id ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+            :class="activeCircle === item.id ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-hover'"
             @click="pickCircle(item.id)"
           >
             <span class="truncate">{{ item.name }}</span>

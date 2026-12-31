@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import CountBadge from '@/components/CountBadge.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import NavTip from '@/components/NavTip.vue'
@@ -14,6 +14,7 @@ import { useDiscoverInNav, useNavItems } from '@/composables/useNavItems'
 import { useSession } from '@/composables/useSession'
 import { useOwnStory } from '@/composables/useStoryRing'
 import { loginUrl } from '@/lib/auth'
+import { brand } from '@/lib/brand'
 import { NAV_LABELS } from '@/lib/navigation'
 import { badgeLabel } from '@/utils/format'
 
@@ -58,7 +59,8 @@ function isActive(path: string): boolean {
     :aria-label="NAV_LABELS.pixelfedHome"
     class="flex size-nav-item items-center justify-center"
   >
-    <img :src="markUrl" alt="" class="size-8 dark:invert" />
+    <span v-if="brand.logo === 'none'" class="font-display text-[24px] font-bold">{{ brand.letter }}</span>
+    <BrandLogo v-else class="size-8" />
   </RouterLink>
 
   <div
@@ -87,7 +89,7 @@ function isActive(path: string): boolean {
       :aria-label="NAV_LABELS.create"
       aria-haspopup="dialog"
       :aria-expanded="composeOpen"
-      class="group/tip relative flex size-nav-item items-center justify-center rounded-full bg-ink text-bg transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
+      class="group/tip relative flex size-nav-item items-center justify-center rounded-full bg-primary text-on-primary transition-transform hover:scale-105 active:scale-95 motion-reduce:transition-none"
       @click="composer.open()"
     >
       <AppIcon name="add" :size="28" />
@@ -97,7 +99,7 @@ function isActive(path: string): boolean {
       v-else
       to="/compose"
       :aria-label="NAV_LABELS.create"
-      class="group/tip relative flex items-center justify-center rounded-full bg-ink text-bg"
+      class="group/tip relative flex items-center justify-center rounded-full bg-primary text-on-primary"
       :class="size"
     >
       <AppIcon name="add" :size="26" />

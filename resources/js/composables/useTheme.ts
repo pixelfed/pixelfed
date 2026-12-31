@@ -1,10 +1,10 @@
 import { computed, readonly, ref, watchEffect } from 'vue'
+import { brand } from '@/lib/brand'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 export type ThemeScheme = 'light' | 'dark'
 
 const STORAGE_KEY = 'pf:theme'
-const THEME_COLORS: Record<ThemeScheme, string> = { light: '#ffffff', dark: '#0b0b0c' }
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 
 function read(): ThemePreference {
@@ -44,7 +44,7 @@ export function initTheme() {
   watchEffect(() => {
     document.documentElement.dataset.theme = scheme.value
     for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
-      meta.setAttribute('content', THEME_COLORS[scheme.value])
+      meta.setAttribute('content', brand.theme[scheme.value])
       meta.removeAttribute('media')
     }
   })

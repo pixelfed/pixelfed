@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { brand } from '@/lib/brand'
 
 const props = withDefaults(
   defineProps<{
@@ -29,16 +30,19 @@ const box = computed(() => ({
   fontSize: `${Math.round(props.size * 0.4)}px`,
 }))
 
+const shown = computed(() =>
+  brand.images.avatar && props.src?.endsWith('/storage/avatars/default.jpg') ? brand.images.avatar : props.src,
+)
 const userLabel = computed(() => props.name.trim() ?? 'Account')
 const altText = computed(() => `${userLabel.value}'s avatar'`)
 </script>
 
 <template>
   <img
-    v-if="src && !failed"
-    :src="src"
+    v-if="shown && !failed"
+    :src="shown"
     :alt="altText"
-    :data-hero="`avatar:${encodeURI(src)}`"
+    :data-hero="`avatar:${encodeURI(shown)}`"
     loading="lazy"
     class="block shrink-0 rounded-full bg-tile object-cover"
     :style="box"
@@ -47,7 +51,7 @@ const altText = computed(() => `${userLabel.value}'s avatar'`)
 
   <img
     v-else
-    src="/storage/avatars/default.jpg"
+    :src="brand.images.avatar ?? '/storage/avatars/default.jpg'"
     :alt="altText"
     loading="lazy"
     class="block shrink-0 rounded-full bg-tile object-cover"

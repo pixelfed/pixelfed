@@ -64,7 +64,7 @@ function togglePlace(place: CaptchaPlace) {
           role="radio"
           :aria-checked="form.registration.mode === mode.key"
           class="h-10 rounded-full px-4 text-small font-semibold"
-          :class="form.registration.mode === mode.key ? 'bg-ink text-bg' : 'text-ink-soft hover:bg-tile'"
+          :class="form.registration.mode === mode.key ? 'bg-primary text-on-primary' : 'text-ink-soft hover:bg-tile'"
           @click="form.registration.mode = mode.key"
         >
           {{ mode.label }}
@@ -189,7 +189,7 @@ function togglePlace(place: CaptchaPlace) {
           <label v-for="place in options.captcha_places" :key="place" class="flex items-center gap-2 text-[15px]">
             <input
               type="checkbox"
-              class="size-[18px] accent-ink"
+              class="size-[18px] accent-primary"
               :checked="form.registration.captcha.places.includes(place)"
               @change="togglePlace(place)"
             />

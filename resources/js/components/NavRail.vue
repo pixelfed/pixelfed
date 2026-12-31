@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import CountBadge from '@/components/CountBadge.vue'
 import MoreMenu from '@/components/MoreMenu.vue'
 import NavTip from '@/components/NavTip.vue'
@@ -14,6 +14,7 @@ import { useNavItems, useNavLabels } from '@/composables/useNavItems'
 import { useSession } from '@/composables/useSession'
 import { useOwnStory } from '@/composables/useStoryRing'
 import { loginUrl } from '@/lib/auth'
+import { brand } from '@/lib/brand'
 import { NAV_LABELS } from '@/lib/navigation'
 import { badgeLabel } from '@/utils/format'
 
@@ -50,7 +51,8 @@ function isActive(path: string): boolean {
     class="flex h-nav-item shrink-0 items-center justify-center"
     :class="labels ? 'w-full' : 'w-nav-item'"
   >
-    <img :src="markUrl" alt="" class="size-8 dark:invert" />
+    <span v-if="brand.logo === 'none'" class="font-display text-[24px] font-bold">{{ brand.letter }}</span>
+    <BrandLogo v-else surface="bar" class="size-8" />
   </RouterLink>
 
   <div
@@ -87,7 +89,7 @@ function isActive(path: string): boolean {
       @click="composer.open()"
     >
       <span
-        class="flex h-9 w-10 items-center justify-center rounded-[10px] bg-ink text-bg transition-colors duration-150 group-hover/nav:bg-ink/85 motion-reduce:transition-none"
+        class="flex h-9 w-10 items-center justify-center rounded-[10px] bg-primary text-on-primary transition-colors duration-150 group-hover/nav:bg-primary/85 motion-reduce:transition-none"
       >
         <AppIcon name="camera-outline" :size="22" />
       </span>
@@ -99,7 +101,7 @@ function isActive(path: string): boolean {
       :aria-label="NAV_LABELS.create"
       aria-haspopup="dialog"
       :aria-expanded="composeOpen"
-      class="group/tip relative flex size-nav-item shrink-0 items-center justify-center rounded-2xl bg-ink text-bg transition-[background-color,box-shadow] duration-150 hover:bg-ink/85 aria-expanded:ring-2 aria-expanded:ring-ink aria-expanded:ring-offset-2 aria-expanded:ring-offset-bg motion-reduce:transition-none"
+      class="group/tip relative flex size-nav-item shrink-0 items-center justify-center rounded-2xl bg-primary text-on-primary transition-[background-color,box-shadow] duration-150 hover:bg-primary/85 aria-expanded:ring-2 aria-expanded:ring-primary aria-expanded:ring-offset-2 aria-expanded:ring-offset-bg motion-reduce:transition-none"
       @click="composer.open()"
     >
       <AppIcon name="camera-outline" :size="26" />

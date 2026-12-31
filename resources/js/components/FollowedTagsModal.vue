@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
               <span
                 aria-hidden="true"
                 class="flex size-10 shrink-0 items-center justify-center rounded-lg text-[16px] font-bold"
-                :class="props.pick && tag.name === props.active ? 'bg-ink text-bg' : 'bg-tile text-mute'"
+                :class="props.pick && tag.name === props.active ? 'bg-primary text-on-primary' : 'bg-tile text-mute'"
               >
                 #
               </span>
@@ -203,7 +203,7 @@ onBeforeUnmount(() => {
               :aria-label="unfollowed.has(tag.name) ? `Follow #${tag.name}` : `Unfollow #${tag.name}`"
               :disabled="busy.has(tag.name)"
               class="h-[34px] shrink-0 rounded-full px-3.5 text-small font-semibold disabled:opacity-50"
-              :class="unfollowed.has(tag.name) ? 'bg-ink text-bg' : 'border-[1.5px] border-ink'"
+              :class="unfollowed.has(tag.name) ? 'bg-primary text-on-primary' : 'border-[1.5px] border-ink'"
               @click="toggle(tag.name)"
             >
               {{ unfollowed.has(tag.name) ? 'Follow' : 'Following' }}

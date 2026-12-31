@@ -194,7 +194,7 @@ const THEMES: { key: ThemePreference; label: string; icon: IconName }[] = [
             role="radio"
             :aria-checked="preference === option.key"
             class="flex h-touch flex-1 basis-0 items-center justify-center gap-2 rounded-full text-[15px] font-semibold"
-            :class="preference === option.key ? 'bg-ink text-bg' : ''"
+            :class="preference === option.key ? 'bg-primary text-on-primary' : ''"
             @click="pickTheme(option.key, $event)"
           >
             <AppIcon :name="option.icon" :size="18" />

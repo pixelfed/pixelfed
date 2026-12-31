@@ -379,7 +379,7 @@ function closeFromReporter(reportId: string, reporter: string) {
       <button
         v-if="primary"
         type="button"
-        class="inline-flex h-12 items-center rounded-full bg-ink px-[22px] font-semibold text-bg disabled:opacity-40"
+        class="inline-flex h-12 items-center rounded-full bg-primary px-[22px] font-semibold text-on-primary disabled:opacity-40"
         :disabled="act.isPending.value"
         @click="run(primary)"
       >

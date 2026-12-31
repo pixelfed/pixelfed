@@ -47,7 +47,7 @@ const name = computed(() => displayName(props.account))
     <button
       v-if="state === 'add'"
       type="button"
-      class="relative inline-flex h-8 shrink-0 items-center rounded-full bg-ink px-3.5 text-small font-semibold text-bg before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] disabled:opacity-40"
+      class="relative inline-flex h-8 shrink-0 items-center rounded-full bg-primary px-3.5 text-small font-semibold text-on-primary before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] disabled:opacity-40"
       :disabled="disabled"
       :aria-label="`Add ${account.acct}`"
       @click="emit('add')"

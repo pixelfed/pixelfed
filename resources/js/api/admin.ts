@@ -41,6 +41,9 @@ import type {
   AdminSearchResults,
   AdminSession,
   AdminSettings,
+  BrandColorPreview,
+  BrandSlot,
+  BrandUpdate,
   AdminSitePage,
   AdminStarterKit,
   AdminStory,
@@ -841,14 +844,33 @@ export function updateSettings(input: SettingsUpdate): Promise<AdminSettings> {
   return putJson<AdminSettings>(`${BASE}/settings`, input)
 }
 
-export function uploadServerBanner(file: File): Promise<{ banner: string | null }> {
-  const form = new FormData()
-  form.append('banner', file)
-  return postJson<{ banner: string | null }>(`${BASE}/settings/banner`, form)
+export function previewBrandColor(color: string): Promise<BrandColorPreview> {
+  return getJson<BrandColorPreview>(`${BASE}/settings/branding/preview`, { params: { color } })
 }
 
-export function removeServerBanner(): Promise<{ banner: string | null }> {
-  return deleteJson<{ banner: string | null }>(`${BASE}/settings/banner`)
+export function uploadBrandImage(slot: BrandSlot, file: File, key?: string): Promise<BrandUpdate> {
+  const form = new FormData()
+  form.append('image', file)
+  if (key) {
+    form.append('key', key)
+  }
+  return postJson<BrandUpdate>(`${BASE}/settings/branding/images/${slot}`, form)
+}
+
+export function removeBrandImage(slot: BrandSlot): Promise<BrandUpdate> {
+  return deleteJson<BrandUpdate>(`${BASE}/settings/branding/images/${slot}`)
+}
+
+export function checkBrandCloud(): Promise<{ ok: boolean }> {
+  return postJson<{ ok: boolean }>(`${BASE}/settings/branding/cloud/check`)
+}
+
+export function copyBrandImage(slot: BrandSlot): Promise<{ ok: boolean }> {
+  return postJson<{ ok: boolean }>(`${BASE}/settings/branding/cloud/${slot}`)
+}
+
+export function setBrandCloud(enabled: boolean): Promise<BrandUpdate> {
+  return putJson<BrandUpdate>(`${BASE}/settings/branding/cloud`, { enabled })
 }
 
 export function searchLandingCreators(q: string): Promise<LandingCreatorRow[]> {

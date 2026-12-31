@@ -6,6 +6,8 @@ use App\Models\Profile;
 use App\Models\User;
 use App\Services\AccountService;
 use App\Services\Admin\AdminOverviewService;
+use App\Services\BrandingService;
+use App\Services\CloudDiskService;
 use App\Services\ConfigCacheService;
 use App\Services\Email\EmailPreferenceService;
 use App\Services\Federation\FederationPolicy;
@@ -23,6 +25,7 @@ use App\Services\YearReview\YearReviewService;
 use App\Util\Site\Config;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -32,6 +35,8 @@ use Throwable;
 
 class SettingsController extends AdminApiController
 {
+    private const BRANDING = ['logo', 'color', 'level', 'login_layout'];
+
     public const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/heic', 'video/mp4', 'video/mov'];
 
     public const CAPTCHA_DRIVERS = ['hcaptcha', 'turnstile', 'cap'];
@@ -60,7 +65,7 @@ class SettingsController extends AdminApiController
     {
         $actor = $this->staff($request, 'settings', true);
 
-        $data = $request->validate(array_merge([
+        $data = $request->validate(array_merge(BrandingController::rules(), [
             'general' => 'sometimes|array',
             'general.name' => 'sometimes|string|min:1|max:50',
             'general.short_description' => 'sometimes|nullable|string|max:500',
@@ -145,6 +150,7 @@ class SettingsController extends AdminApiController
 
             'storage' => 'sometimes|array',
             'storage.primary' => 'sometimes|in:local,cloud',
+            'storage.source' => 'sometimes|in:env',
             'storage.cloud' => 'sometimes|array',
             'storage.cloud.key' => 'required_with:storage.cloud|string|max:300',
             'storage.cloud.secret' => 'required_with:storage.cloud|string|max:300',
@@ -234,7 +240,7 @@ class SettingsController extends AdminApiController
         $changed = [];
 
         foreach ($puts as $key => $value) {
-            if ($this->same(config_cache($key), $value)) {
+            if (! str_starts_with($key, 'filesystems.') && $this->same(config_cache($key), $value)) {
                 continue;
             }
 
@@ -242,12 +248,18 @@ class SettingsController extends AdminApiController
             $changed[] = $key;
         }
 
+        $changed = [...$changed, ...BrandingService::update(Arr::only($data['branding'] ?? [], self::BRANDING))];
+
         if ($changed !== []) {
             foreach (self::CACHES as $key) {
                 Cache::forget($key);
             }
             Config::refresh();
             AdminOverviewService::forgetSections();
+
+            if (in_array(CloudDiskService::SOURCE_KEY, $changed, true)) {
+                CloudDiskService::restartWorkers();
+            }
 
             $this->audit($actor, 'settings.update', null, null, ['keys' => $changed]);
         }
@@ -521,55 +533,56 @@ class SettingsController extends AdminApiController
             'max_account_size' => ['pixelfed.max_account_size', 'int'],
         ]);
 
-        $prefix = 'filesystems.disks.'.$this->cloudDisk().'.';
+        $prefix = 'filesystems.disks.'.CloudDiskService::name().'.';
+        $current = CloudDiskService::config();
 
-        if (isset($storage['cloud'])) {
+        if (($storage['source'] ?? null) === 'env') {
+            if (CloudDiskService::source() === 'settings') {
+                abort_unless(CloudDiskService::envReady(), 422, 'There are no S3 keys in .env.');
+                abort_unless($this->storageWorks(CloudDiskService::env()), 422, 'The S3 settings in .env did not work, or the bucket does not allow writes. Nothing was saved.');
+
+                $puts[CloudDiskService::SOURCE_KEY] = 'env';
+            }
+        } elseif (isset($storage['cloud'])) {
             $cloud = $storage['cloud'];
-            $key = str_contains($cloud['key'], '*') ? (string) config_cache($prefix.'key') : $cloud['key'];
-            $secret = str_contains($cloud['secret'], '*') ? (string) config_cache($prefix.'secret') : $cloud['secret'];
-
             $next = [
-                $prefix.'key' => $key,
-                $prefix.'secret' => $secret,
-                $prefix.'region' => $cloud['region'],
-                $prefix.'bucket' => $cloud['bucket'],
-                $prefix.'visibility' => $cloud['visibility'],
-                $prefix.'endpoint' => $cloud['endpoint'],
-                $prefix.'url' => $cloud['url'] ?? null,
-                $prefix.'use_path_style_endpoint' => (bool) ($cloud['path_style'] ?? false),
+                'key' => str_contains($cloud['key'], '*') ? (string) ($current['key'] ?? '') : $cloud['key'],
+                'secret' => str_contains($cloud['secret'], '*') ? (string) ($current['secret'] ?? '') : $cloud['secret'],
+                'region' => $cloud['region'],
+                'bucket' => $cloud['bucket'],
+                'visibility' => $cloud['visibility'],
+                'endpoint' => $cloud['endpoint'],
+                'url' => $cloud['url'] ?? null,
+                'use_path_style_endpoint' => (bool) ($cloud['path_style'] ?? false),
             ];
 
-            $changed = array_filter($next, fn ($value, $k) => ! $this->same(config_cache($k), $value), ARRAY_FILTER_USE_BOTH);
+            if (array_filter($next, fn ($value, $field) => ! $this->same($current[$field] ?? null, $value), ARRAY_FILTER_USE_BOTH) !== []) {
+                abort_unless($this->storageWorks($next), 422, 'Those storage credentials did not work, or the bucket does not allow writes. Nothing was saved.');
 
-            if ($changed !== []) {
-                $valid = false;
-
-                try {
-                    $valid = (bool) FilesystemService::getVerifyCredentials($key, $secret, $cloud['region'], $cloud['bucket'], $cloud['endpoint']);
-                } catch (Throwable) {
-                    $valid = false;
-                }
-
-                abort_unless($valid, 422, 'Those storage credentials did not work, or the bucket does not allow writes. Nothing was saved.');
-
-                $puts += $next;
+                $current = $next;
+                $puts += Arr::prependKeysWith($next, $prefix);
+                $puts[CloudDiskService::SOURCE_KEY] = CloudDiskService::name();
             }
         }
 
         if (isset($storage['primary'])) {
             $cloud = $storage['primary'] === 'cloud';
 
-            if ($cloud) {
-                $key = $puts[$prefix.'key'] ?? config_cache($prefix.'key');
-                $secret = $puts[$prefix.'secret'] ?? config_cache($prefix.'secret');
-
-                abort_unless(filled($key) && filled($secret), 422, 'Set up cloud storage before you switch to it.');
-            }
+            abort_if($cloud && (blank($current['key'] ?? null) || blank($current['secret'] ?? null)), 422, 'Set up cloud storage before you switch to it.');
 
             $puts['pixelfed.cloud_storage'] = $cloud;
         }
 
         return $puts;
+    }
+
+    private function storageWorks(array $disk): bool
+    {
+        try {
+            return (bool) FilesystemService::getVerifyCredentials($disk['key'], $disk['secret'], $disk['region'], $disk['bucket'], $disk['endpoint'], $disk['use_path_style_endpoint'] ?? false);
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**
@@ -618,7 +631,7 @@ class SettingsController extends AdminApiController
         $types = array_filter(array_map('trim', explode(',', (string) config_cache('pixelfed.media_types'))));
         $rules = json_decode((string) config_cache('app.rules'), true);
         $autofollow = trim((string) config_cache('account.autofollow_usernames'));
-        $prefix = 'filesystems.disks.'.$this->cloudDisk().'.';
+        $disk = CloudDiskService::config();
         $creators = LandingContentService::creatorIds();
         $profiles = Profile::whereIn('id', $creators)->get()->keyBy('id');
         $layouts = LandingLayoutService::layouts();
@@ -636,6 +649,8 @@ class SettingsController extends AdminApiController
                 'rules' => is_array($rules) ? array_values(array_map('strval', $rules)) : [],
             ],
             'banner' => ServerBannerService::url(),
+            'branding' => Arr::only(BrandingService::state(), self::BRANDING),
+            'brand' => BrandingService::admin(),
             'appearance' => [
                 'static_header' => (bool) config_cache('instance.static_header.default'),
                 'static_header_locked' => (bool) config_cache('instance.static_header.locked'),
@@ -721,17 +736,19 @@ class SettingsController extends AdminApiController
             ],
             'storage' => [
                 'primary' => (bool) config_cache('pixelfed.cloud_storage') ? 'cloud' : 'local',
-                'cloud_disk' => $this->cloudDisk(),
-                'cloud_ready' => filled(config_cache($prefix.'key')) && filled(config_cache($prefix.'secret')),
+                'cloud_disk' => CloudDiskService::name(),
+                'cloud_ready' => CloudDiskService::ready(),
+                'source' => CloudDiskService::source(),
+                'env_ready' => CloudDiskService::envReady(),
                 'cloud' => [
-                    'key' => $this->mask(config_cache($prefix.'key')),
-                    'secret' => $this->mask(config_cache($prefix.'secret')),
-                    'region' => (string) (config_cache($prefix.'region') ?: ''),
-                    'bucket' => (string) (config_cache($prefix.'bucket') ?: ''),
-                    'visibility' => config_cache($prefix.'visibility') === 'private' ? 'private' : 'public',
-                    'endpoint' => (string) (config_cache($prefix.'endpoint') ?: ''),
-                    'url' => (string) (config_cache($prefix.'url') ?: ''),
-                    'path_style' => (bool) config_cache($prefix.'use_path_style_endpoint'),
+                    'key' => $this->mask($disk['key'] ?? null),
+                    'secret' => $this->mask($disk['secret'] ?? null),
+                    'region' => (string) ($disk['region'] ?? ''),
+                    'bucket' => (string) ($disk['bucket'] ?? ''),
+                    'visibility' => ($disk['visibility'] ?? null) === 'private' ? 'private' : 'public',
+                    'endpoint' => (string) ($disk['endpoint'] ?? ''),
+                    'url' => (string) ($disk['url'] ?? ''),
+                    'path_style' => (bool) ($disk['use_path_style_endpoint'] ?? false),
                 ],
                 'enforce_limit' => (bool) config_cache('pixelfed.enforce_account_limit'),
                 'max_account_size' => (int) config_cache('pixelfed.max_account_size'),
@@ -760,13 +777,6 @@ class SettingsController extends AdminApiController
                 'mosaic_minimum' => LandingContentService::MOSAIC_MINIMUM,
             ],
         ];
-    }
-
-    private function cloudDisk(): string
-    {
-        $disk = (string) config('filesystems.cloud', 's3');
-
-        return in_array($disk, ['s3', 'spaces'], true) ? $disk : 's3';
     }
 
     private function captchaName(string $driver): string

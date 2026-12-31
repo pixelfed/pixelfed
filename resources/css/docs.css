@@ -3,6 +3,8 @@
 @import "./prose.css" layer(components);
 @source "../views/layouts/docs.blade.php";
 @source "../views/components/docs";
+@source "../views/components/auth/brand.blade.php";
+@source "../views/components/auth/mark.blade.php";
 @source "../views/site/help.blade.php";
 @source "../views/site/help";
 @source "../views/site/fediverse.blade.php";

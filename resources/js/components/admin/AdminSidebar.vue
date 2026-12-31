@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import { useAdminCounts, useAdminSession } from '@/composables/useAdmin'
 import { useAdminSidebar } from '@/composables/useAdminSidebar'
+import { brand } from '@/lib/brand'
 import { appConfig } from '@/lib/config'
 import { resolveNav, type ResolvedNavItem } from '@/utils/admin'
 
@@ -55,7 +56,7 @@ function itemClass(item: ResolvedNavItem): string[] {
 <template>
   <nav aria-label="Admin" class="flex h-full flex-col overflow-x-hidden overflow-y-auto px-3.5 py-5">
     <div class="mb-2 flex h-11 shrink-0 items-center gap-2.5" :class="expanded ? 'pl-[7px]' : 'w-12 justify-center'">
-      <img :src="markUrl" alt="" class="size-[34px] shrink-0 dark:invert" />
+      <BrandLogo class="size-[34px]" />
       <template v-if="expanded">
         <span class="flex min-w-0 flex-1 flex-col leading-tight whitespace-nowrap">
           <span class="truncate font-semibold">{{ appConfig.domain }}</span>
@@ -142,13 +143,13 @@ function itemClass(item: ResolvedNavItem): string[] {
 
     <RouterLink
       to="/"
-      :aria-label="expanded ? undefined : 'Back to Pixelfed'"
-      :title="expanded ? undefined : 'Back to Pixelfed'"
+      :aria-label="expanded ? undefined : `Back to ${brand.name}`"
+      :title="expanded ? undefined : `Back to ${brand.name}`"
       class="mt-auto flex h-9 shrink-0 items-center gap-3 rounded-xl text-label text-mute hover:bg-tile hover:text-ink"
       :class="expanded ? 'px-3' : 'w-12 justify-center'"
     >
       <AppIcon name="chevron-back" :size="22" />
-      <span v-if="expanded" class="whitespace-nowrap">Back to Pixelfed</span>
+      <span v-if="expanded" class="whitespace-nowrap">Back to {{ brand.name }}</span>
     </RouterLink>
   </nav>
 </template>

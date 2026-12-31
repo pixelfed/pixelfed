@@ -547,7 +547,7 @@ onBeforeUnmount(() => {
             type="button"
             :aria-pressed="filter === f.key"
             class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
-            :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+            :class="filter === f.key ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
             @click="pickFilter(f.key)"
           >
             {{ f.label }}
@@ -560,14 +560,14 @@ onBeforeUnmount(() => {
         <template v-for="kind in ['network', 'country'] as const" :key="kind">
           <span
             v-if="chips[kind]"
-            class="inline-flex h-9 max-w-[360px] items-center gap-1 rounded-full bg-ink pr-1 pl-3.5 text-small font-semibold text-bg"
+            class="inline-flex h-9 max-w-[360px] items-center gap-1 rounded-full bg-primary pr-1 pl-3.5 text-small font-semibold text-on-primary"
           >
             <button type="button" class="min-w-0 truncate" @click="picking = kind">
               {{ chips[kind] }}
             </button>
             <button
               type="button"
-              class="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-bg/15"
+              class="flex size-7 shrink-0 items-center justify-center rounded-full hover:bg-on-primary/15"
               :aria-label="kind === 'network' ? 'Remove network filter' : 'Remove country filter'"
               @click="setNetworkFilter(kind, null)"
             >
@@ -605,7 +605,7 @@ onBeforeUnmount(() => {
         v-if="selected.length && canAct"
         role="region"
         aria-label="Bulk actions"
-        class="flex flex-wrap items-center gap-2 rounded-[28px] bg-ink py-2 pr-2 pl-[22px] text-bg sm:rounded-full"
+        class="flex flex-wrap items-center gap-2 rounded-[28px] bg-primary py-2 pr-2 pl-[22px] text-on-primary sm:rounded-full"
       >
         <span class="flex-1 font-semibold">{{ formatCount(selected.length) }} selected</span>
         <button
@@ -642,7 +642,7 @@ onBeforeUnmount(() => {
                   :aria-checked="allChecked ? 'true' : someChecked ? 'mixed' : 'false'"
                   aria-label="Select everyone on this page"
                   class="flex size-[22px] items-center justify-center rounded-[7px]"
-                  :class="allChecked || someChecked ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
+                  :class="allChecked || someChecked ? 'bg-primary text-on-primary' : 'border-[1.5px] border-faint'"
                   @click="toggleAll"
                 >
                   <AppIcon v-if="allChecked" name="checkmark-outline" :size="14" />
@@ -679,7 +679,7 @@ onBeforeUnmount(() => {
                   :aria-checked="selected.includes(row.id)"
                   :aria-label="`Select @${row.username}`"
                   class="flex size-[22px] items-center justify-center rounded-[7px]"
-                  :class="selected.includes(row.id) ? 'bg-ink text-bg' : 'border-[1.5px] border-faint'"
+                  :class="selected.includes(row.id) ? 'bg-primary text-on-primary' : 'border-[1.5px] border-faint'"
                   @click="toggle(row)"
                 >
                   <AppIcon v-if="selected.includes(row.id)" name="checkmark-outline" :size="14" />
@@ -813,7 +813,7 @@ onBeforeUnmount(() => {
             type="button"
             :aria-pressed="perPage === size"
             class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold tabular-nums"
-            :class="perPage === size ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+            :class="perPage === size ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
             @click="pickPerPage(size)"
           >
             {{ size }}

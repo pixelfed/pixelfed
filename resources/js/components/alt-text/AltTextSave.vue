@@ -9,7 +9,7 @@ defineProps<{ photo: AltTextPhoto; queue: AltTextQueue }>()
   <button
     type="button"
     class="min-h-touch shrink-0 rounded-full px-[22px] font-semibold"
-    :class="queue.canSave(photo) || queue.saving[photo.id] ? 'bg-ink text-bg' : 'bg-screen text-ink-soft'"
+    :class="queue.canSave(photo) || queue.saving[photo.id] ? 'bg-primary text-on-primary' : 'bg-screen text-ink-soft'"
     :disabled="!queue.canSave(photo)"
     :aria-busy="queue.saving[photo.id] || undefined"
     :data-alt-save="photo.id"

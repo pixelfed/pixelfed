@@ -2,14 +2,15 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Landing } from '@/api/instance'
-import markUrl from '@/assets/pixelfed-mark.png'
 import EmojiText from '@/components/EmojiText.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import GuestHeader from '@/components/GuestHeader.vue'
 import LandingActions from '@/components/landing/LandingActions.vue'
 import LandingCount from '@/components/landing/LandingCount.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
 import LandingRules from '@/components/landing/LandingRules.vue'
 import { useLandingContent } from '@/composables/useLandingContent'
+import { brand } from '@/lib/brand'
 import { LANDING_GRADIENT } from '@/lib/landingLayouts'
 import { formatCount } from '@/utils/format'
 
@@ -99,6 +100,8 @@ const backdrop = computed(() => {
         <img
           v-else-if="backdrop === 'banner'"
           :src="banner ?? ''"
+          :srcset="brand.images.banner?.srcset"
+          sizes="100vw"
           alt=""
           class="absolute inset-0 -z-10 size-full object-cover"
           @error="dropBanner"
@@ -122,7 +125,7 @@ const backdrop = computed(() => {
         <div
           class="flex w-full max-w-[460px] flex-col items-center gap-[18px] rounded-[32px] bg-surface p-6 text-center shadow-[0_30px_80px_rgb(0_0_0/0.35)] sm:p-9"
         >
-          <img :src="markUrl" alt="" class="hidden size-[52px] sm:block dark:invert" />
+          <BrandLogo class="size-[52px] max-sm:hidden" />
           <h1
             class="font-display text-[30px] leading-[1.05] font-bold tracking-[-0.04em] text-balance wrap-anywhere sm:text-[40px]"
           >

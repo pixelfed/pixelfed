@@ -252,7 +252,7 @@ onBeforeUnmount(() => {
             type="button"
             :aria-pressed="activeTopic === name"
             class="flex h-8 shrink-0 items-center rounded-full px-3 text-small font-semibold"
-            :class="activeTopic === name ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+            :class="activeTopic === name ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-hover'"
             @click="topic(name)"
           >
             {{ name }}

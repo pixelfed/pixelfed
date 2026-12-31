@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
             type="button"
             :aria-pressed="filter === f.key"
             class="inline-flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
-            :class="filter === f.key ? 'bg-ink text-bg' : 'border border-edge text-ink-soft hover:bg-tile'"
+            :class="filter === f.key ? 'bg-primary text-on-primary' : 'border border-edge text-ink-soft hover:bg-tile'"
             @click="setQuery({ filter: f.key === 'all' ? null : f.key, id: null })"
           >
             {{ f.label }}
@@ -480,7 +480,7 @@ onBeforeUnmount(() => {
             </button>
             <button
               type="button"
-              class="h-11 flex-auto rounded-full bg-ink px-[18px] font-semibold text-bg disabled:opacity-40"
+              class="h-11 flex-auto rounded-full bg-primary px-[18px] font-semibold text-on-primary disabled:opacity-40"
               :disabled="act.isPending.value"
               @click="((removeError = ''), (removing = true))"
             >

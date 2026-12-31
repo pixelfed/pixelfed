@@ -179,7 +179,7 @@ const chip = 'inline-flex h-[34px] items-center gap-1.5 rounded-full bg-tile pr-
             role="radio"
             :aria-checked="data.auto === option.value"
             class="inline-flex h-9 items-center rounded-full px-4 text-[14px] font-semibold"
-            :class="data.auto === option.value ? 'bg-ink text-bg' : 'bg-tile hover:bg-hover'"
+            :class="data.auto === option.value ? 'bg-primary text-on-primary' : 'bg-tile hover:bg-hover'"
             @click="resource.save({ auto: option.value })"
           >
             {{ option.label }}

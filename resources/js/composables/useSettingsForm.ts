@@ -1,7 +1,7 @@
 import { computed, inject, provide, type InjectionKey, type Ref } from 'vue'
 import type { AdminSettings } from '@/types/admin'
 
-export type SettingsForm = Omit<AdminSettings, 'banner' | 'options' | 'email' | 'changed'>
+export type SettingsForm = Omit<AdminSettings, 'banner' | 'brand' | 'options' | 'email' | 'changed'>
 
 interface SettingsContext {
   form: Ref<SettingsForm>

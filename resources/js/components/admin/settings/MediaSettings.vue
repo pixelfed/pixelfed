@@ -111,7 +111,9 @@ function toggleFormat(type: string) {
           :aria-pressed="form.media.media_types.includes(type)"
           class="inline-flex h-[38px] items-center rounded-full px-4 text-small font-semibold"
           :class="
-            form.media.media_types.includes(type) ? 'bg-ink text-bg' : 'border border-edge bg-surface text-ink-soft'
+            form.media.media_types.includes(type)
+              ? 'bg-primary text-on-primary'
+              : 'border border-edge bg-surface text-ink-soft'
           "
           @click="toggleFormat(type)"
         >
@@ -158,7 +160,9 @@ function toggleFormat(type: string) {
             role="radio"
             :aria-checked="form.media.camera_details === mode.key"
             class="h-10 rounded-full px-4 text-small font-semibold"
-            :class="form.media.camera_details === mode.key ? 'bg-ink text-bg' : 'text-ink-soft hover:bg-tile'"
+            :class="
+              form.media.camera_details === mode.key ? 'bg-primary text-on-primary' : 'text-ink-soft hover:bg-tile'
+            "
             @click="form.media.camera_details = mode.key"
           >
             {{ mode.label }}

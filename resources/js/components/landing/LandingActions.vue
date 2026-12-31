@@ -23,7 +23,7 @@ const base = computed(() => [
   props.size === 'lg' ? 'h-[52px] px-7 text-[17px]' : 'h-12 px-6 text-[16px]',
   props.stack ? 'w-full' : '',
 ])
-const primary = computed(() => (props.tone === 'dark' ? 'bg-white text-[#111113]' : 'bg-ink text-bg'))
+const primary = computed(() => (props.tone === 'dark' ? 'bg-white text-[#111113]' : 'bg-primary text-on-primary'))
 const secondary = computed(() =>
   props.tone === 'dark' ? 'border-[1.5px] border-white text-white' : 'border-[1.5px] border-ink',
 )

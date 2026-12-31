@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\AvatarService;
+use App\Services\BrandingService;
 use App\Util\RateLimit\User as UserRateLimit;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -245,7 +246,7 @@ class User extends Authenticatable implements OAuthenticatable
     public function avatarUrl()
     {
         if (! $this->profile_id || $this->status) {
-            return config('app.url').'/storage/avatars/default.jpg';
+            return BrandingService::avatar(config('app.url').'/storage/avatars/default.jpg');
         }
 
         return AvatarService::get($this->profile_id);

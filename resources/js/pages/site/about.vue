@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import markUrl from '@/assets/pixelfed-mark.png'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import RichText from '@/components/RichText.vue'
 import SiteFooter from '@/components/SiteFooter.vue'
@@ -11,6 +11,7 @@ import { useStartConversation } from '@/composables/useDirect'
 import { useInstance } from '@/composables/useInstance'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
+import { brand } from '@/lib/brand'
 import { appConfig } from '@/lib/config'
 import { getErrorMessage } from '@/lib/http'
 import { LANDING_GRADIENT } from '@/lib/landingLayouts'
@@ -264,12 +265,23 @@ const heading = 'font-display text-[22px] leading-[1.12] font-bold tracking-[-0.
           class="flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-tile @4xl:col-start-2 @4xl:row-span-4 @4xl:row-start-1 @4xl:self-start"
         >
           <div class="h-[90px] @4xl:h-[110px]">
-            <img v-if="banner" :src="banner" alt="" class="size-full object-cover" @error="brokenBanner = banner" />
+            <img
+              v-if="banner"
+              :src="banner"
+              :srcset="brand.images.banner?.srcset"
+              sizes="(min-width: 640px) 480px, 100vw"
+              alt=""
+              class="size-full object-cover"
+              @error="brokenBanner = banner"
+            />
             <div v-else aria-hidden="true" class="size-full" :style="{ background: LANDING_GRADIENT }" />
           </div>
           <div class="flex flex-col px-[22px] pb-[22px]">
-            <span class="-mt-[34px] flex size-[72px] items-center justify-center rounded-[22px] bg-bg">
-              <img :src="markUrl" alt="" class="size-[46px] dark:invert" />
+            <span
+              v-if="brand.logo !== 'none'"
+              class="-mt-[34px] flex size-[72px] items-center justify-center rounded-[22px] bg-bg"
+            >
+              <BrandLogo class="size-[46px]" />
             </span>
             <div class="mt-2.5 mb-2 flex min-w-0 flex-col gap-0.5">
               <h2
@@ -343,7 +355,7 @@ const heading = 'font-display text-[22px] leading-[1.12] font-bold tracking-[-0.
             <a
               v-if="!user && canRegister"
               href="/register"
-              class="mt-3.5 inline-flex h-12 items-center justify-center rounded-full bg-ink px-6 text-[16px] font-semibold text-bg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              class="mt-3.5 inline-flex h-12 items-center justify-center rounded-full bg-primary px-6 text-[16px] font-semibold text-on-primary transition-transform hover:scale-[1.02] active:scale-[0.98]"
             >
               Create account
             </a>

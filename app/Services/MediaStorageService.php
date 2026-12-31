@@ -124,8 +124,7 @@ class MediaStorageService
         $media->replicated_at = now();
         $media->save();
         if ((bool) config_cache('pixelfed.cloud_storage') && (bool) config('media.delete_local_after_cloud')) {
-            $s3Domain = config('filesystems.disks.s3.url') ?? config('filesystems.disks.s3.endpoint');
-            if (str_contains($url, $s3Domain)) {
+            if (CloudDiskService::holds($url)) {
                 if (file_exists($path)) {
                     unlink($path);
                 }

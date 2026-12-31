@@ -61,7 +61,7 @@ onBeforeUnmount(() => observer?.disconnect())
           role="radio"
           :aria-checked="device === item.key"
           class="flex h-9 items-center rounded-full px-3.5 text-small font-semibold"
-          :class="device === item.key ? 'bg-ink text-bg' : 'text-ink hover:bg-tile'"
+          :class="device === item.key ? 'bg-primary text-on-primary' : 'text-ink hover:bg-tile'"
           @click="device = item.key"
         >
           {{ item.label }}

@@ -82,7 +82,7 @@ const stats = computed(() => {
       </p>
       <RouterLink
         :to="{ name: 'profile', params: { username: account.moved.acct } }"
-        class="inline-flex h-[34px] items-center justify-center rounded-full bg-ink text-small font-semibold text-bg"
+        class="inline-flex h-[34px] items-center justify-center rounded-full bg-primary text-small font-semibold text-on-primary"
       >
         Go to new account
       </RouterLink>

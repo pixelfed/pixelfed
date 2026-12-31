@@ -65,7 +65,7 @@ function onPick(event: Event) {
     />
     <button
       type="button"
-      class="inline-flex h-touch items-center justify-center rounded-full bg-ink px-[18px] text-[15px] font-semibold text-bg"
+      class="inline-flex h-touch items-center justify-center rounded-full bg-primary px-[18px] text-[15px] font-semibold text-on-primary"
       @click="input?.click()"
     >
       Choose from your device

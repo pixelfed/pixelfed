@@ -1,3 +1,4 @@
+import { appConfig } from '@/lib/config'
 import type { IconName } from '@/utils/ionicons'
 
 /**
@@ -5,7 +6,7 @@ import type { IconName } from '@/utils/ionicons'
  * translations only have to swap this.
  */
 export const NAV_LABELS = {
-  pixelfedHome: 'Pixelfed home',
+  pixelfedHome: `${appConfig.name} home`,
   home: 'Home',
   search: 'Search',
   discover: 'Discover',

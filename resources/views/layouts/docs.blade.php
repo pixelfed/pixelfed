@@ -37,24 +37,24 @@
         })();
     </script>
     @vite('resources/css/docs.css')
+    <x-brand-css />
     <x-custom-css />
 </head>
 <body class="bg-bg text-ink antialiased">
-    <a href="#content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-10 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-bg">{{ __('Skip to content') }}</a>
+    <a href="#content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-10 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary">{{ __('Skip to content') }}</a>
 
-    <header class="border-b border-line">
+    <header class="border-b border-line" data-brand-bar>
         <div class="mx-auto flex min-h-[72px] w-full max-w-[75rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6">
             <a href="/" class="flex min-h-11 items-center gap-2.5 font-display text-[21px] font-bold tracking-[-0.03em]">
-                <x-auth.mark class="size-7" width="28" height="28" />
-                <span class="max-[420px]:sr-only">{{ $siteName }}</span>
+                <x-auth.brand :bar="true" />
             </a>
             <nav aria-label="{{ __('Account') }}" class="flex items-center gap-2">
                 @auth
-                    <a href="/" class="{{ $pill }} bg-ink text-bg">{{ __('Open :app', ['app' => $siteName]) }}</a>
+                    <a href="/" class="{{ $pill }} bg-primary text-on-primary">{{ __('Open :app', ['app' => $siteName]) }}</a>
                 @else
                     <a href="{{ $loginHref }}" class="{{ $pill }} border-[1.5px] border-ink">{{ __('Log in') }}</a>
                     @if ($openRegistration)
-                        <a href="/register" class="{{ $pill }} bg-ink text-bg">{{ __('Create account') }}</a>
+                        <a href="/register" class="{{ $pill }} bg-primary text-on-primary">{{ __('Create account') }}</a>
                     @endif
                 @endauth
             </nav>

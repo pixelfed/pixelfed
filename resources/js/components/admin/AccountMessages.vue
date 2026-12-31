@@ -514,7 +514,13 @@ onBeforeUnmount(() => clearInterval(clock))
             class="flex cursor-pointer items-start gap-3 rounded-[16px] px-3.5 py-3"
             :class="choice === `report:${report.id}` ? 'bg-tile' : 'border border-line'"
           >
-            <input v-model="choice" type="radio" name="reason" :value="`report:${report.id}`" class="mt-1 accent-ink" />
+            <input
+              v-model="choice"
+              type="radio"
+              name="reason"
+              :value="`report:${report.id}`"
+              class="mt-1 accent-primary"
+            />
             <span class="flex flex-col">
               <span class="font-semibold">
                 {{ report.reporter ? `Report from @${report.reporter}` : 'A report' }}
@@ -531,7 +537,7 @@ onBeforeUnmount(() => clearInterval(clock))
             class="flex cursor-pointer items-start gap-3 rounded-[16px] px-3.5 py-3"
             :class="choice === reason.key ? 'bg-tile' : 'border border-line'"
           >
-            <input v-model="choice" type="radio" name="reason" :value="reason.key" class="mt-1 accent-ink" />
+            <input v-model="choice" type="radio" name="reason" :value="reason.key" class="mt-1 accent-primary" />
             <span class="flex flex-col">
               <span class="font-semibold">{{ REASONS[reason.key] }}</span>
               <span class="text-small text-mute">{{ reason.hint }}</span>

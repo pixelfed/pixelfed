@@ -324,7 +324,7 @@ function toggleResolved() {
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
               <button
                 type="submit"
-                class="inline-flex h-12 items-center rounded-full bg-ink px-[22px] font-semibold text-bg disabled:opacity-40"
+                class="inline-flex h-12 items-center rounded-full bg-primary px-[22px] font-semibold text-on-primary disabled:opacity-40"
                 :disabled="!draft.trim() || remaining < 0 || reply.isPending.value"
               >
                 {{ reply.isPending.value ? 'Sending' : 'Send reply' }}
