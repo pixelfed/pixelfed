@@ -42,6 +42,8 @@ class GatedRemoteService
 
     public const MAX_AGE = 3600;
 
+    public const RESEND_AFTER = 3660;
+
     public static function storeRoot(array $payload, Profile $signer): void
     {
         $object = $payload['object'] ?? null;
@@ -310,12 +312,66 @@ class GatedRemoteService
         }
 
         (new StatusRemoteUpdatePipeline($object))->handle();
-        [$policy, $locked] = self::policy($object['interactionPolicy'], $signer);
+        self::updateAudience($conversation, $object, $signer);
+
+        return true;
+    }
+
+    private static function updateAudience(GatedConversation $conversation, array $object, Profile $owner, bool $current = false): void
+    {
+        [$policy, $locked] = self::policy($object['interactionPolicy'], $owner);
+        $audience = (array) $conversation->audience;
+        $changed = ! ReplyRequestValidator::matchesAudience($object, $audience);
+
+        if ($changed) {
+            $audience = [...$audience, 'to' => $object['to'] ?? [], 'cc' => $object['cc'] ?? []];
+        }
+
+        if ($current) {
+            $audience['published'] = $object['published'];
+        }
+
         $conversation->reply_policy = $conversation->circle_id ? GatedConversation::POLICY_CIRCLE : $policy;
         $conversation->locked_at = $locked ? ($conversation->locked_at ?? now()) : null;
-        $conversation->audience = [...$conversation->audience, 'interactionPolicy' => $object['interactionPolicy']];
+        $conversation->audience = [...$audience, 'interactionPolicy' => $object['interactionPolicy']];
         $conversation->save();
-        StatusService::del($root->id);
+        StatusService::del($conversation->status_id);
+
+        if (! $changed) {
+            return;
+        }
+
+        $conversation->comments()->where('state', GatedComment::STATE_PENDING)->whereNotNull('verified_at')
+            ->whereRelation('status', 'local', true)->get()
+            ->each(function (GatedComment $gated) {
+                if (GatedConversationService::signAgain($gated)) {
+                    self::submit($gated, $gated->status, $gated->comment_revision > 1);
+                }
+            });
+    }
+
+    private static function keepsAudience(array $object, GatedConversation $conversation, Profile $owner): bool
+    {
+        $audience = (array) $conversation->audience;
+
+        if (ReplyRequestValidator::matchesAudience($object, $audience)) {
+            return true;
+        }
+
+        if (isset($audience['published']) || array_intersect(['bto', 'bcc', 'audience'], array_keys($object))) {
+            return false;
+        }
+
+        $required = array_filter([GatedFederationService::PUBLIC, $owner->followers_url, $owner->remote_url.'/followers', $conversation->circle?->remote_url]);
+
+        foreach (['to', 'cc'] as $field) {
+            $before = ReplyRequestValidator::addresses($audience[$field] ?? []);
+            $after = ReplyRequestValidator::addresses($object[$field] ?? []);
+
+            if ($before === null || $after === null || array_diff($after, $before) || array_intersect(array_diff($before, $after), $required)) {
+                return false;
+            }
+        }
 
         return true;
     }
@@ -341,7 +397,7 @@ class GatedRemoteService
             && (! isset($conversation->audience['published']) || $object['published'] === $conversation->audience['published'])
             && (! isset($object['content']) || is_string($object['content']))
             && (! isset($object['summary']) || is_string($object['summary']))
-            && ReplyRequestValidator::matchesAudience($object, (array) $conversation->audience);
+            && self::keepsAudience($object, $conversation, $owner);
     }
 
     private static function validPolicy(mixed $policy): bool
@@ -448,6 +504,10 @@ class GatedRemoteService
         $author = self::verifyComment($object, $conversation, $root);
 
         if (! $author) {
+            if (! isset($conversation->audience['published'])) {
+                self::touch($root->id);
+            }
+
             return true;
         }
 
@@ -646,7 +706,25 @@ class GatedRemoteService
             $activity['instrument'] = $object;
         }
 
-        DeliverGatedActivity::dispatch((int) $commenter->id, (int) $owner->id, $activity)->onQueue('high');
+        $now = now()->getTimestamp();
+        $wait = max(0, (int) Cache::get(self::sentKey($url)) + self::RESEND_AFTER - $now);
+        Cache::put(self::sentKey($url), $now + $wait, $wait + self::RESEND_AFTER);
+
+        DeliverGatedActivity::dispatch((int) $commenter->id, (int) $owner->id, $activity)->onQueue('high')->delay($wait ?: null);
+    }
+
+    public static function forgetRequest(GatedComment $gated): void
+    {
+        if ($gated->request_url && $gated->verified_at) {
+            Cache::add(self::sentKey($gated->request_url), $gated->verified_at->getTimestamp(), self::RESEND_AFTER);
+        }
+
+        $gated->update(['request_url' => null]);
+    }
+
+    private static function sentKey(string $url): string
+    {
+        return 'pf:gated:request:'.hash('sha256', $url);
     }
 
     public static function resendUnsent(): int
@@ -1014,6 +1092,10 @@ class GatedRemoteService
 
         if (! $collection || $collection['conversationSequence'] < $conversation->conversation_sequence) {
             return;
+        }
+
+        if (! isset($conversation->audience['published'])) {
+            self::updateAudience($conversation, $object, $owner, true);
         }
 
         $sequence = $collection['conversationSequence'];
