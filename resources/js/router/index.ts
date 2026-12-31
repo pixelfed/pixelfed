@@ -746,10 +746,14 @@ const routes: RouteRecordRaw[] = [
         meta: { title: 'Server', adminArea: 'servers', adminNav: 'servers' },
       },
       {
-        path: 'settings',
+        path: 'settings/:section(general|landing|appearance|registration|media|federation|moderation|email|storage|advanced)?',
         name: 'adminSettings',
         component: () => import('@/pages/admin/settings.vue'),
         meta: { title: 'Settings', adminArea: 'settings' },
+        beforeEnter: (to) =>
+          !to.params.section && typeof to.query.section === 'string'
+            ? { path: `/i/admin/settings/${to.query.section}`, replace: true }
+            : true,
       },
       {
         path: 'queues',

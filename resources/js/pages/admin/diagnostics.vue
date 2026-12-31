@@ -12,8 +12,8 @@ import { formatDate, timeAgo } from '@/utils/format'
 const STATE_LABEL: Record<DiagnosticState, string> = { ok: 'OK', warn: 'CHECK', bad: 'FAIL', info: 'INFO' }
 
 const ACTIONS: Record<string, { to: RouteLocationRaw; label: string }> = {
-  'settings:email': { to: { name: 'adminSettings', query: { section: 'email' } }, label: 'Open mail settings' },
-  'settings:media': { to: { name: 'adminSettings', query: { section: 'media' } }, label: 'Open media settings' },
+  'settings:email': { to: { name: 'adminSettings', params: { section: 'email' } }, label: 'Open mail settings' },
+  'settings:media': { to: { name: 'adminSettings', params: { section: 'media' } }, label: 'Open media settings' },
   queues: { to: { name: 'adminQueues' }, label: 'Open queues' },
 }
 

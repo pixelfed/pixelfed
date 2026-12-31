@@ -19,6 +19,7 @@ import type {
   UserSort,
   UserSortColumn,
   UserStatus,
+  SettingsSection,
 } from '@/types/admin'
 import type { IconName } from '@/utils/ionicons'
 
@@ -774,3 +775,20 @@ export function formatSpan(seconds: number): string {
   const hours = Math.round(seconds / 3600)
   return hours === 1 ? '1 hour' : `${hours} hours`
 }
+
+export const SETTINGS_SECTIONS: { key: SettingsSection; label: string; hint: (domain: string) => string }[] = [
+  { key: 'general', label: 'General', hint: () => 'What your server is about and who runs it' },
+  { key: 'landing', label: 'Landing page', hint: (domain) => `What people see at ${domain} before they sign in` },
+  {
+    key: 'appearance',
+    label: 'Appearance',
+    hint: (domain) => `How ${domain} looks before people pick their own settings`,
+  },
+  { key: 'registration', label: 'Registration', hint: () => 'Who can join and how they sign up' },
+  { key: 'media', label: 'Posts and media', hint: () => 'What people can post' },
+  { key: 'federation', label: 'Federation', hint: () => 'How you connect with other servers' },
+  { key: 'moderation', label: 'Moderation', hint: () => 'Limits and defaults for people here' },
+  { key: 'email', label: 'Email', hint: () => 'Your mail server and the emails people get' },
+  { key: 'storage', label: 'Storage', hint: () => 'Where photos and videos are kept' },
+  { key: 'advanced', label: 'Advanced', hint: () => 'Apps, imports and custom CSS' },
+]
