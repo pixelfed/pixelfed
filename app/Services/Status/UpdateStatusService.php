@@ -87,7 +87,7 @@ class UpdateStatusService
             return;
         }
 
-        $media = $status->media()->get();
+        $media = Media::whereStatusId($status->id)->get();
         $videos = $media->filter(fn (Media $item) => str_starts_with((string) $item->statusMime(), 'video/'))->count();
         $photos = $media->count() - $videos;
 
