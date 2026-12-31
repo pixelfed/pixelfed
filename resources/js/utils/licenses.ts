@@ -117,6 +117,26 @@ export function licenseSummary(info: LicenseInfo, who: string): string {
   return `${action}, ${commercial}, ${condition}.`
 }
 
+export function licenseHint(id: number): string {
+  if (id === RESERVED) {
+    return 'People need to ask you before they reuse this.'
+  }
+  if (id === 5) {
+    return 'Not protected by copyright. Anyone can use it however they like.'
+  }
+  if (id === 6) {
+    return 'You give up your rights. Anyone can use it however they like.'
+  }
+  const terms = KNOWN[id]?.terms
+  if (!terms) {
+    return ''
+  }
+  const action = terms.includes('nd') ? 'share it unchanged' : 'share and adapt it'
+  const commercial = terms.includes('nc') ? ' for non-commercial use' : ', even commercially,'
+  const alike = terms.includes('sa') ? ' and use the same license' : ''
+  return `People can ${action}${commercial} if they credit you${alike}.`
+}
+
 function captionTitle(status: LicensedPost): string {
   const text =
     status.content_text ??

@@ -4,6 +4,8 @@ namespace App\Util\Media;
 
 class License
 {
+    public const RESERVED = 1;
+
     /**
      * FEP-6757 license identifiers, keyed by license id.
      *

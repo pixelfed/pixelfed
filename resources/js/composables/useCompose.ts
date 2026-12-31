@@ -98,6 +98,7 @@ const draft = reactive({
   quote: null as Status | null,
   quotePolicy: 'default' as QuotePolicy,
   language: null as string | null,
+  license: null as number | null,
   localOnly: false,
   protectComments: false,
   commentPolicy: 'followers' as ComposeCommentPolicy,
@@ -639,6 +640,7 @@ function reset() {
   draft.quote = null
   draft.quotePolicy = 'default'
   draft.language = null
+  draft.license = null
   draft.localOnly = false
   draft.protectComments = false
   draft.commentPolicy = 'followers'
@@ -761,6 +763,7 @@ export function useCompose() {
       ...(draft.sensitive && draft.spoiler.trim() ? { spoiler_text: draft.spoiler.trim() } : {}),
       comments_disabled: !draft.comments,
       ...(draft.place ? { place_id: draft.place.id } : {}),
+      ...(draft.license && ready.length ? { license: draft.license } : {}),
       language,
     }
 

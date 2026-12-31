@@ -45,6 +45,7 @@ export interface StatusInput {
   quoted_status_id?: string
   quote_approval_policy?: Exclude<QuotePolicy, 'default'>
   language?: string
+  license?: number
   local_only?: boolean
   protected_comments?: boolean
   comment_policy?: ComposeCommentPolicy

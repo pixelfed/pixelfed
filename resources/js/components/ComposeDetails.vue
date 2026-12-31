@@ -29,6 +29,7 @@ import type { Quote } from '@/types/pixelfed'
 import { inputClass, textareaClass } from '@/utils/form'
 import { formatCount } from '@/utils/format'
 import { audienceHint } from '@/utils/circles'
+import { licenseHint } from '@/utils/licenses'
 import { placeLabel as formatPlace } from '@/utils/places'
 import { SPOILER_LIMIT } from '@/utils/statuses'
 
@@ -90,6 +91,15 @@ const localHint = computed(() =>
     ? `The post you're quoting stays on ${domain}, so this one does too.`
     : "People on other servers can't see it, reply to it or share it.",
 )
+
+const licenses = computed(() => mediaSettings.value?.licenses ?? [])
+const license = computed({
+  get: () => draft.license ?? mediaSettings.value?.default_license ?? 1,
+  set: (value: number) => {
+    draft.license = value
+  },
+})
+const licenseLabel = computed(() => licenses.value.find((option) => option.id === license.value)?.title ?? '')
 
 const placeLabel = computed(() => (draft.place ? formatPlace(draft.place) : 'Add location'))
 const ownCollections = computed(() => collections.data.value ?? [])
@@ -444,6 +454,27 @@ const reachText = computed(() => {
         This looks like {{ detectedName }}, so the post is marked {{ detectedName }}. Pick another language if that's
         wrong.
       </p>
+
+      <label
+        v-if="items.length && licenses.length"
+        class="flex min-h-14 w-full items-center gap-3 py-2 text-left text-[15px]"
+        data-compose-license
+      >
+        <AppIcon name="document-text-outline" :size="22" class="shrink-0" />
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span>License</span>
+          <span class="text-caption leading-[1.45] text-mute">{{ licenseHint(license) }}</span>
+        </span>
+        <span class="relative flex h-touch shrink-0 items-center gap-1.5 text-mute has-[select:focus-visible]:text-ink">
+          <span>{{ licenseLabel }}</span>
+          <AppIcon name="chevron-down" :size="16" />
+          <select v-model="license" aria-label="License" class="absolute inset-0 cursor-pointer opacity-0">
+            <option v-for="option in licenses" :key="option.id" :value="option.id">
+              {{ option.title.startsWith('CC ') ? `${option.title} (${option.name})` : option.title }}
+            </option>
+          </select>
+        </span>
+      </label>
 
       <label v-if="draft.visibility !== 'private' && !circleMode" :class="row">
         <AppIcon name="quote" :size="22" />
