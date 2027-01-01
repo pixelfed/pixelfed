@@ -1,9 +1,10 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\Story;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
@@ -35,7 +36,7 @@ it('returns a 422 with the field error instead of a generic 500 for an invalid o
     Passport::actingAs($user, ['read', 'write']);
 
     $response = $this->postJson('/api/v1.2/stories/publish', [
-        'image' => UploadedFile::fake()->image('story.jpg', 1080, 1920),
+        'image' => fixtureUpload('story.jpg', 1080, 1920),
         'overlays' => [
             ['type' => 'hashtag', 'content' => 'not a valid hashtag'],
         ],
@@ -56,7 +57,7 @@ it('does not leave an open transaction after rejecting an invalid overlay', func
     $levelBefore = DB::transactionLevel();
 
     $this->postJson('/api/v1.2/stories/publish', [
-        'image' => UploadedFile::fake()->image('story.jpg', 1080, 1920),
+        'image' => fixtureUpload('story.jpg', 1080, 1920),
         'overlays' => [
             ['type' => 'hashtag', 'content' => 'not a valid hashtag'],
         ],

@@ -1,9 +1,10 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\User;
 use App\Services\MediaBlocklistService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 uses(LazilyRefreshDatabase::class);
@@ -26,7 +27,7 @@ it('does not persist a file when the upload is blocklisted', function () {
     $user->refresh();
 
     // Build the upload first so we can blocklist its exact hash.
-    $file = UploadedFile::fake()->image('blocked.jpg', 1080, 1080);
+    $file = fixtureUpload('blocked.jpg', 1080, 1080);
     $hash = hash_file('sha256', $file->getRealPath());
 
     MediaBlocklistService::add($hash, ['note' => 'test']);
@@ -50,7 +51,7 @@ it('accepts a non-blocklisted upload', function () {
     $user = User::factory()->create();
     $user->refresh();
 
-    $file = UploadedFile::fake()->image('ok.jpg', 1080, 1080);
+    $file = fixtureUpload('ok.jpg', 1080, 1080);
 
     $this->actingAs($user)
         ->post('/api/compose/v0/media/upload', ['file' => $file])

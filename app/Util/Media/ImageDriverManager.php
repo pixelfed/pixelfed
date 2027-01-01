@@ -3,7 +3,9 @@
 namespace App\Util\Media;
 
 use Illuminate\Support\Facades\Log;
-use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\Drivers\Gd\Driver as GdDriver;
+use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
+use Intervention\Image\Drivers\Vips\Driver as VipsDriver;
 use Intervention\Image\ImageManager;
 use Throwable;
 
@@ -19,6 +21,13 @@ class ImageDriverManager
     protected static array $resolved = [];
 
     /**
+     * Configured driver names already reported as having no usable driver.
+     *
+     * @var array<string, true>
+     */
+    protected static array $reportedUnavailable = [];
+
+    /**
      * Get the appropriate image driver class based on configuration.
      *
      * @param  string|null  $driver  Driver name to resolve instead of the configured one
@@ -26,10 +35,9 @@ class ImageDriverManager
     public static function getDriverClass(?string $driver = null): string
     {
         return match ($driver ?? config('image.driver')) {
-            'gd' => Driver::class,
-            'imagick' => \Intervention\Image\Drivers\Imagick\Driver::class,
-            'vips' => \Intervention\Image\Drivers\Vips\Driver::class,
-            default => Driver::class
+            'gd' => GdDriver::class,
+            'imagick' => ImagickDriver::class,
+            default => VipsDriver::class
         };
     }
 
@@ -39,9 +47,10 @@ class ImageDriverManager
      * With an explicit $driver the call is strict and throws when that driver
      * is unavailable. Without one, the configured driver is tried first and,
      * if its runtime is missing (no libvips, FFI disabled, no ext-imagick...),
-     * the next available driver is used and the failure is logged. A host that
-     * cannot load the configured driver must degrade to a slower driver, not
-     * silently stop resizing uploads.
+     * vips or the next available driver is used and the failure is logged at
+     * error level once per process. When no driver can run, the failure is
+     * logged and an ImageDriverUnavailableException with a generic message is
+     * thrown.
      *
      * @param  array  $options  Additional options for ImageManager
      * @param  string|null  $driver  Driver name to use instead of the configured one
@@ -75,29 +84,56 @@ class ImageDriverManager
 
             if ($candidate !== $configured && $failure) {
                 Log::error(sprintf(
-                    'Image driver "%s" is unavailable, falling back to "%s". Uploads are still processed, but fix the driver or set IMAGE_DRIVER=%s. Reason: %s',
+                    'Configured image driver "%s" is unavailable, using "%s" instead. Reason: %s. To fix, install the %s extension or set IMAGE_DRIVER=%s.',
                     $configured,
                     $candidate,
-                    $candidate,
-                    self::describe($failure)
+                    self::describe($failure),
+                    $configured,
+                    $candidate
                 ));
             }
 
             return $manager;
         }
 
-        throw $failure;
+        if (! isset(self::$reportedUnavailable[$configured])) {
+            self::$reportedUnavailable[$configured] = true;
+            Log::error(sprintf(
+                'Configured image driver "%s" is unavailable and no other image driver could be loaded, so image processing is disabled. Reason: %s. To fix, install the %s extension or set IMAGE_DRIVER to a driver that works (vips, imagick or gd).',
+                $configured,
+                self::describe($failure),
+                $configured
+            ));
+        }
+
+        throw new ImageDriverUnavailableException($failure);
     }
 
     /**
-     * Drivers to try, in order: the configured one, then whatever else this
-     * PHP build can actually run.
+     * Whether the named driver can be constructed in this process.
+     */
+    public static function isAvailable(string $driver): bool
+    {
+        try {
+            self::build($driver, config('image.options', []));
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Drivers to try, in order: the configured one, vips, then imagick and gd
+     * when those extensions are loaded.
      *
      * @return array<int, string>
      */
     public static function candidateDrivers(?string $configured = null): array
     {
         $drivers = [$configured ?? (string) config('image.driver', 'vips')];
+
+        $drivers[] = 'vips';
 
         if (extension_loaded('imagick')) {
             $drivers[] = 'imagick';
@@ -117,6 +153,7 @@ class ImageDriverManager
     public static function flush(): void
     {
         self::$resolved = [];
+        self::$reportedUnavailable = [];
     }
 
     protected static function build(string $driver, array $options): ImageManager

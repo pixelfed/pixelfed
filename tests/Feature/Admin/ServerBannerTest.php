@@ -1,12 +1,13 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\ConfigCache;
 use App\Models\User;
 use App\Services\ConfigCacheService;
 use App\Services\InstanceService;
 use App\Services\ServerBannerService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
@@ -43,7 +44,7 @@ it('uploads a banner and drops the old one', function () {
     Cache::put(InstanceService::CACHE_KEY_BANNER_BLURHASH, 'stale', 600);
 
     $response = $this->post('/api/v1.2/admin/settings/banner', [
-        'banner' => UploadedFile::fake()->image('banner.jpg', 1500, 500),
+        'banner' => fixtureUpload('banner.jpg', 1500, 500),
     ], ['Accept' => 'application/json'])->assertOk();
 
     $stored = json_decode(ConfigCache::whereK('pixelfed.directory')->value('v'), true);
@@ -62,7 +63,7 @@ it('uploads a banner and drops the old one', function () {
 
 it('rejects a banner that is too small', function () {
     $this->post('/api/v1.2/admin/settings/banner', [
-        'banner' => UploadedFile::fake()->image('banner.jpg', 800, 300),
+        'banner' => fixtureUpload('banner.jpg', 800, 300),
     ], ['Accept' => 'application/json'])
         ->assertStatus(422)
         ->assertJsonValidationErrors('banner');

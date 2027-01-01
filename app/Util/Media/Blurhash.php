@@ -152,7 +152,7 @@ class Blurhash
     protected static function candidateDrivers(): array
     {
         // Single source of truth: match the thumbnail pipeline's fallback order
-        // (configured driver, then imagick, then gd). The old local list only
+        // (configured driver, vips, imagick, gd). The old local list only
         // added gd, so on a vips-configured host with ext-imagick but no ext-gd
         // the thumbnail degraded to imagick while blurhash silently fell back to
         // the placeholder hash.
