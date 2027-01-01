@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import type { Visibility } from '@/api/compose'
 import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
@@ -10,6 +10,7 @@ import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
 import { useAutocomplete } from '@/composables/useAutocomplete'
+import { useAutoGrow } from '@/composables/useAutoGrow'
 import { onePhotoChoice, useDropTarget } from '@/composables/useFileDrop'
 import type { ReplyForm } from '@/composables/useReplyForm'
 import { useSession } from '@/composables/useSession'
@@ -100,16 +101,7 @@ const altText = computed({
   set: (value: string) => setAlt(value),
 })
 
-function resize() {
-  const el = input.value
-  if (!el) {
-    return
-  }
-  el.style.height = 'auto'
-  el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`
-}
-
-watch(text, () => nextTick(resize))
+useAutoGrow(input, text, MAX_HEIGHT)
 
 function onKeydown(event: KeyboardEvent) {
   if (suggest.onKeydown(event)) {
@@ -254,7 +246,7 @@ function setInput(el: unknown) {
           :aria-describedby="`${uid}-keys`"
           :placeholder="placeholder"
           :aria-label="placeholder"
-          class="block max-h-[140px] w-full resize-none overflow-y-auto bg-transparent py-[3px] text-[15px] leading-[22px] outline-none placeholder:text-mute"
+          class="block field-sizing-content max-h-[140px] w-full resize-none overflow-y-auto bg-transparent py-[3px] text-[15px] leading-[22px] outline-none placeholder:text-mute"
           @input="suggest.detect"
           @click="suggest.detect"
           @keyup="suggest.onKeyup"

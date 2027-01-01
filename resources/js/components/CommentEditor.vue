@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AutocompleteList from '@/components/AutocompleteList.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import { useAltRequired } from '@/composables/useAltRequired'
 import { useAutocomplete } from '@/composables/useAutocomplete'
+import { useAutoGrow } from '@/composables/useAutoGrow'
 import { useCommentEdit } from '@/composables/usePostEditor'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
@@ -62,20 +63,11 @@ const failure = computed(() =>
   save.isError.value ? getErrorMessage(save.error.value, 'Your edit was not saved.') : '',
 )
 
-function resize() {
-  const el = field.value
-  if (!el) {
-    return
-  }
-  el.style.height = 'auto'
-  el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`
-}
-
-watch(text, () => nextTick(resize))
+const fit = useAutoGrow(field, text, MAX_HEIGHT)
 
 onMounted(async () => {
   await nextTick()
-  resize()
+  fit()
   const el = field.value
   if (el) {
     el.focus()
@@ -174,7 +166,7 @@ const tool = 'flex size-9 items-center justify-center rounded-full hover:bg-hove
           :aria-describedby="`${uid}-keys`"
           aria-label="Comment"
           placeholder="Write a comment"
-          class="block max-h-60 min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
+          class="block field-sizing-content max-h-60 min-h-10 w-full resize-none overflow-y-auto bg-transparent px-3.5 py-2 text-[15px] leading-[1.45] outline-none placeholder:text-mute"
           @input="suggest.detect"
           @click="suggest.detect"
           @keyup="suggest.onKeyup"
