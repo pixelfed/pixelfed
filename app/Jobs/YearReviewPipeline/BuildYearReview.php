@@ -47,7 +47,9 @@ class BuildYearReview implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $review->update(['state' => YearReview::STATE_BUILDING, 'progress' => 1]);
+        if ($review->isRunning()) {
+            $review->update(['state' => YearReview::STATE_BUILDING, 'progress' => 1]);
+        }
 
         $payload = (new YearReviewBuilder($review))->build();
 

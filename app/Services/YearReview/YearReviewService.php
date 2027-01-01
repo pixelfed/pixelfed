@@ -137,18 +137,36 @@ class YearReviewService
 
     public static function refreshIfOld(YearReview $review): YearReview
     {
-        if (! $review->isFinished() || $review->updated_at?->gt(now()->subMinutes(self::STUCK_MINUTES))) {
+        if ($review->updated_at?->gt(now()->subMinutes(self::STUCK_MINUTES))) {
             return $review;
+        }
+
+        if ($review->isRunning()) {
+            if ($review->payload === null) {
+                return self::start($review->profile_id, $review->year);
+            }
+
+            $review->update(['state' => self::stateFor($review->payload), 'progress' => 0]);
+        }
+
+        if (! $review->isFinished()) {
+            return $review;
+        }
+
+        if ($review->version !== YearReviewBuilder::VERSION) {
+            return self::start($review->profile_id, $review->year);
         }
 
         $end = $review->endsAt();
-        $early = $review->built_at !== null && $review->built_at->lt($end) && $end->lte(now());
 
-        if (! $early && $review->version === YearReviewBuilder::VERSION) {
+        if ($review->built_at === null || $review->built_at->gte($end) || $end->gt(now())) {
             return $review;
         }
 
-        return self::start($review->profile_id, $review->year);
+        $review->touch();
+        BuildYearReview::dispatch($review->id);
+
+        return $review->refresh();
     }
 
     public static function stateFor(?array $payload): int

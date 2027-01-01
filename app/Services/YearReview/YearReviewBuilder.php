@@ -15,11 +15,13 @@ use App\Models\StatusHashtag;
 use App\Models\Story;
 use App\Models\YearReview;
 use App\Services\Account\AccountStatService;
+use App\Services\SnowflakeService;
 use App\Util\Media\ColorName;
 use App\Util\Media\Palette;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class YearReviewBuilder
 {
@@ -30,6 +32,10 @@ class YearReviewBuilder
     private const string SHARE_TAG = 'pixelfedeverycolor';
 
     private const int CHUNK = 500;
+
+    private const int UNDATED_ID_LIMIT = 100_000_000_000_000_000;
+
+    private const string PROFILE_INDEX = 'statuses_profile_id_index';
 
     private const int MAX_STRIPES = 300;
 
@@ -111,7 +117,9 @@ class YearReviewBuilder
 
     private function progress(int $progress): void
     {
-        $this->review->update(['progress' => $progress]);
+        if ($this->review->isRunning()) {
+            $this->review->update(['progress' => $progress]);
+        }
     }
 
     /**
@@ -121,17 +129,24 @@ class YearReviewBuilder
     {
         $app = (string) config('app.timezone', 'UTC');
         $zone = $this->review->timezone;
+        $since = SnowflakeService::byDate($this->from->copy()->subDays(2));
 
-        return AccountStatService::countedStatuses()
+        $query = AccountStatService::countedStatuses()
             ->where('profile_id', $this->profileId)
+            ->where(fn ($query) => $query->where('id', '<', self::UNDATED_ID_LIMIT)->orWhere('id', '>=', $since))
             ->where('created_at', '>=', $this->from)
             ->where('created_at', '<', $this->until)
             ->whereNotIn('id', $this->shared())
             ->orderBy('created_at')
-            ->orderBy('id')
+            ->orderBy('id');
+
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) && Schema::hasIndex('statuses', self::PROFILE_INDEX)) {
+            $query->useIndex(self::PROFILE_INDEX);
+        }
+
+        return $query
             ->toBase()
-            ->selectRaw('/*+ NO_INDEX_MERGE(statuses) */ id, scope, is_nsfw, place_id, likes_count, reply_count, created_at')
-            ->get()
+            ->get(['id', 'scope', 'is_nsfw', 'place_id', 'likes_count', 'reply_count', 'created_at'])
             ->each(function (object $post) use ($app, $zone) {
                 $at = Carbon::parse($post->created_at, $app)->setTimezone($zone);
                 $post->month = $at->month;
