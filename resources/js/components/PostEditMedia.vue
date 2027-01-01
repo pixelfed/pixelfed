@@ -72,7 +72,7 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
         v-if="selected.kind === 'video'"
         :key="selected.id"
         :src="selected.url"
-        :poster="selected.previewUrl"
+        :poster="selected.previewUrl !== selected.url ? selected.previewUrl : undefined"
         controls
         playsinline
         muted
@@ -197,7 +197,17 @@ const overlay = 'flex items-center justify-center rounded-full bg-black/60 text-
           ]"
           @click="selectedId = item.id"
         >
+          <video
+            v-if="item.kind === 'video' && item.previewUrl === item.url"
+            :src="item.url"
+            muted
+            playsinline
+            preload="metadata"
+            draggable="false"
+            class="block size-16 rounded-lg bg-tile object-cover"
+          />
           <img
+            v-else
             :src="thumbPosition(item) ? item.url : item.previewUrl"
             alt=""
             draggable="false"

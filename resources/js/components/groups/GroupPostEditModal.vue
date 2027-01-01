@@ -3,20 +3,23 @@ import { computed, nextTick, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
 import FormField from '@/components/FormField.vue'
+import GroupDraftEditors from '@/components/groups/GroupDraftEditors.vue'
 import GroupDraftPreviewSheet from '@/components/groups/GroupDraftPreviewSheet.vue'
 import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import PostEditMedia from '@/components/PostEditMedia.vue'
 import ConfirmModal from '@/components/Settings/ConfirmModal.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
 import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
+import { canEditDraft } from '@/composables/useGroupMediaDrafts'
 import { useGroup, useGroupHistory } from '@/composables/useGroups'
-import { GROUP_MAX_MEDIA, GROUP_TITLE_MAX, useGroupPostEditor } from '@/composables/useGroupPostEditor'
+import { GROUP_TITLE_MAX, useGroupPostEditor } from '@/composables/useGroupPostEditor'
 import { useSiteConfig } from '@/composables/useSiteConfig'
 import { getErrorMessage } from '@/lib/http'
 import type { GroupPost } from '@/types/groups'
 import { primaryButton, secondaryButton, textareaClass } from '@/utils/form'
-import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
+import { GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 import { MAX_EDITS } from '@/utils/statuses'
 
@@ -38,12 +41,15 @@ const {
   media,
   selected,
   selectedIndex,
+  selectedDraft,
   dirty,
   hasMedia,
   canAdd,
   optimizing,
-  addError,
-  addNotice,
+  progress,
+  cameraShown,
+  showCamera,
+  drafts,
   update,
 } = editor
 const { limits } = useSiteConfig()
@@ -59,6 +65,7 @@ const titleInput = ref<HTMLInputElement | null>(null)
 const captionInput = ref<HTMLTextAreaElement | null>(null)
 const confirmDiscard = ref(false)
 const previewing = ref(false)
+const editingMedia = ref<string | null>(null)
 
 const editsLeft = computed(() => {
   const rows = history.data.value?.length ?? 0
@@ -78,6 +85,7 @@ const altMissing = computed(() =>
 const empty = computed(
   () => media.value.length === 0 && !caption.value.trim() && !(titleOpen.value && title.value.trim()),
 )
+const broken = computed(() => drafts.failed.value)
 const canSave = computed(
   () =>
     dirty.value &&
@@ -88,14 +96,30 @@ const canSave = computed(
     altMissing.value === 0 &&
     !empty.value &&
     !optimizing.value &&
+    !broken.value &&
     !update.isPending.value,
 )
 const previewTitle = computed(() => (titleOpen.value ? title.value.trim() : ''))
 const previewPhotos = computed(() =>
-  media.value.filter((item) => item.kind === 'image').map((item) => ({ url: item.previewUrl, alt: item.description })),
+  media.value
+    .filter((item) => item.kind === 'image' || item.previewUrl !== item.url || !!drafts.find(item.id))
+    .map((item) => ({
+      url: item.previewUrl,
+      alt: item.description,
+      video: item.kind === 'video' && item.previewUrl === item.url,
+    })),
 )
 const canPreview = computed(() => !empty.value)
-const failure = computed(() => (update.isError.value ? getErrorMessage(update.error.value) : addError.value))
+const failure = computed(() =>
+  update.isError.value ? getErrorMessage(update.error.value) : drafts.failure.value || (broken.value?.error ?? ''),
+)
+const addLabel = computed(() => (drafts.takesVideo.value ? 'Add photos or videos' : 'Add photos'))
+const saveLabel = computed(() => {
+  if (!update.isPending.value) {
+    return 'Save'
+  }
+  return progress.value > 0 && progress.value < 1 ? `Saving ${Math.round(progress.value * 100)}%` : 'Saving'
+})
 const hint = computed(() => {
   if (editsLeft.value <= 0) {
     return "This post can't be edited again."
@@ -110,10 +134,10 @@ const hint = computed(() => {
     return altHint(altMissing.value, photoCount.value, 'save')
   }
   if (optimizing.value) {
-    return 'Optimizing photo'
+    return drafts.working.value?.kind === 'video' ? 'Optimizing video' : 'Optimizing photo'
   }
-  if (addNotice.value) {
-    return addNotice.value
+  if (drafts.notice.value) {
+    return drafts.notice.value
   }
   if (editsLeft.value <= 3) {
     return `${editsLeft.value} ${editsLeft.value === 1 ? 'edit' : 'edits'} left on this post.`
@@ -199,7 +223,7 @@ async function showIssue(start: number, end: number) {
             <button
               v-if="canAdd"
               type="button"
-              aria-label="Add photos"
+              :aria-label="addLabel"
               class="flex size-[68px] items-center justify-center rounded-[10px] border-[1.5px] border-dashed border-edge text-mute hover:border-ink hover:text-ink"
               @click="pick"
             >
@@ -247,7 +271,7 @@ async function showIssue(start: number, end: number) {
 
           <div v-if="selected" class="border-t border-line py-4">
             <FormField
-              :label="`Alt text for photo ${selectedIndex + 1}${altRequired && selected.kind === 'image' ? ' (required)' : ''}`"
+              :label="`Alt text for ${selected.kind === 'video' ? 'video' : 'photo'} ${selectedIndex + 1}${altRequired && selected.kind === 'image' ? ' (required)' : ''}`"
               for="group-edit-alt"
               :count="selected.description.length"
               :max="limits.altTextLength"
@@ -261,6 +285,34 @@ async function showIssue(start: number, end: number) {
                 :class="textareaClass"
               />
             </FormField>
+          </div>
+
+          <div v-if="selectedDraft && canEditDraft(selectedDraft)" class="border-t border-line">
+            <button
+              type="button"
+              class="flex min-h-14 w-full items-center gap-3 text-left font-semibold"
+              data-group-draft-edit
+              @click="editingMedia = selectedDraft.key"
+            >
+              <AppIcon :name="selectedDraft.kind === 'video' ? 'cut-outline' : 'options-outline'" :size="22" />
+              <span class="flex flex-col">
+                {{ selectedDraft.kind === 'video' ? 'Edit video' : 'Edit photo' }}
+                <span class="text-caption font-normal text-mute">
+                  {{
+                    selectedDraft.kind === 'video' ? 'Trim, crop, sound and quality' : 'Crop, filters and adjustments'
+                  }}
+                </span>
+              </span>
+            </button>
+          </div>
+
+          <div v-if="showCamera" class="border-t border-line">
+            <SwitchRow
+              v-model="cameraShown"
+              label="Camera details"
+              hint="Show the camera and settings on this post."
+              data-group-camera-toggle
+            />
           </div>
 
           <div v-if="!titleOpen && titles" class="border-t border-line">
@@ -282,9 +334,10 @@ async function showIssue(start: number, end: number) {
             <button type="button" class="flex min-h-14 w-full items-center gap-3 text-left font-semibold" @click="pick">
               <AppIcon name="image-outline" :size="22" />
               <span class="flex flex-col">
-                Add photos
+                {{ addLabel }}
                 <span class="text-caption font-normal text-mute">
-                  Up to {{ GROUP_MAX_MEDIA }}, {{ GROUP_PHOTO_TYPES_TEXT }}
+                  Up to {{ drafts.limit.value }}, {{ GROUP_PHOTO_TYPES_TEXT
+                  }}{{ drafts.takesVideo.value ? ' or MP4 video' : '' }}
                 </span>
               </span>
             </button>
@@ -293,7 +346,7 @@ async function showIssue(start: number, end: number) {
           <input
             ref="picker"
             type="file"
-            :accept="GROUP_PHOTO_TYPES.join(',')"
+            :accept="drafts.accept.value.join(',')"
             multiple
             class="sr-only"
             tabindex="-1"
@@ -326,7 +379,7 @@ async function showIssue(start: number, end: number) {
           Preview
         </button>
         <button type="submit" :class="primaryButton" :disabled="!canSave">
-          {{ update.isPending.value ? 'Saving' : 'Save' }}
+          {{ saveLabel }}
         </button>
       </footer>
     </form>
@@ -348,6 +401,8 @@ async function showIssue(start: number, end: number) {
     @submit="submit"
     @show="showIssue"
   />
+
+  <GroupDraftEditors v-model="editingMedia" :media="drafts" />
 
   <ConfirmModal
     v-if="confirmDiscard"

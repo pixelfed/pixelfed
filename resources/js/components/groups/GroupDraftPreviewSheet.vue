@@ -26,7 +26,7 @@ const props = withDefaults(
     kind?: GroupDraftKind
     title?: string
     spoiler?: string | null
-    photos?: { url: string; alt: string }[]
+    photos?: { url: string; alt: string; video?: boolean }[]
     pollOptions?: string[]
     submitLabel?: string
     busyLabel?: string
@@ -266,14 +266,25 @@ function blockLinks(event: MouseEvent) {
             :class="photos.length === 1 ? 'grid-cols-1' : 'grid-cols-2'"
             data-group-draft-photos
           >
-            <img
-              v-for="(photo, index) in photos.slice(0, 4)"
-              :key="index"
-              :src="photo.url"
-              :alt="photo.alt"
-              class="w-full bg-tile object-cover"
-              :class="photos.length === 1 ? 'max-h-[420px]' : 'aspect-square'"
-            />
+            <template v-for="(photo, index) in photos.slice(0, 4)" :key="index">
+              <video
+                v-if="photo.video"
+                :src="photo.url"
+                :aria-label="photo.alt || 'Video'"
+                muted
+                playsinline
+                preload="metadata"
+                class="w-full bg-black object-cover"
+                :class="photos.length === 1 ? 'max-h-[420px]' : 'aspect-square'"
+              />
+              <img
+                v-else
+                :src="photo.url"
+                :alt="photo.alt"
+                class="w-full bg-tile object-cover"
+                :class="photos.length === 1 ? 'max-h-[420px]' : 'aspect-square'"
+              />
+            </template>
           </div>
         </article>
 

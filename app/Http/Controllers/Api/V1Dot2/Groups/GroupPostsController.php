@@ -6,6 +6,7 @@ use App\Jobs\GroupsPipeline\GroupMentionLookupPipeline;
 use App\Jobs\GroupsPipeline\ImageS3UploadPipeline;
 use App\Jobs\GroupsPipeline\NewPostPipeline;
 use App\Jobs\GroupsPipeline\RemoteRepliesPipeline;
+use App\Jobs\GroupsPipeline\VideoConvertPipeline;
 use App\Models\Group;
 use App\Models\GroupHashtag;
 use App\Models\GroupLike;
@@ -14,6 +15,7 @@ use App\Models\GroupPost;
 use App\Models\GroupPostHashtag;
 use App\Models\User;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupCameraService;
 use App\Services\Groups\GroupContentService;
 use App\Services\Groups\GroupDraftPreviewService;
 use App\Services\Groups\GroupEditService;
@@ -28,6 +30,7 @@ use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupRichTextService;
 use App\Services\Groups\GroupSeenService;
 use App\Services\Groups\GroupsLikeService;
+use App\Services\Groups\GroupVideoService;
 use App\Services\GroupService;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\Klipy\KlipyService;
@@ -42,6 +45,8 @@ class GroupPostsController extends GroupsApiController
     const MAX_MEDIA = 4;
 
     const MIMES = 'jpeg,png,gif,webp';
+
+    const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
     const TITLE_LENGTH = 200;
 
@@ -281,9 +286,10 @@ class GroupPostsController extends GroupsApiController
             'content' => 'sometimes|nullable|string|max:'.(int) config_cache('pixelfed.max_caption_length'),
             'title' => 'sometimes|nullable|string|max:'.self::TITLE_LENGTH,
             'media' => 'sometimes|array|max:'.self::MAX_MEDIA,
-            'media.*' => 'required|image|mimes:'.self::MIMES.'|max:'.(int) config_cache('pixelfed.max_photo_size'),
+            'media.*' => $this->mediaRule(),
             'alt' => 'sometimes|array|max:'.self::MAX_MEDIA,
             'alt.*' => 'nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
+            'camera' => 'sometimes|boolean',
             'klipy' => 'sometimes|nullable',
             'language' => PostLanguageService::INPUT_RULE,
             ...GroupPollService::rules(),
@@ -294,12 +300,20 @@ class GroupPostsController extends GroupsApiController
         $files = array_values(array_filter((array) $request->file('media', []), fn ($file) => $file instanceof UploadedFile));
         $gif = KlipyService::requested($request);
         $poll = GroupPollService::fromInput(is_array($request->input('poll')) ? $request->input('poll') : null);
+        $alt = (array) $request->input('alt', []);
 
-        abort_if($content === '' && $title === null && ! $files && ! $gif, 422, 'Write something or add a photo.');
-        abort_if($files && $gif, 422, 'Add photos or a GIF, not both.');
+        abort_if($content === '' && $title === null && ! $files && ! $gif, 422, 'Write something or add a photo or video.');
+        abort_if($files && $gif, 422, 'Add photos and videos or a GIF, not both.');
         abort_if($poll && $title === null, 422, 'Add a question for your poll.');
-        abort_if($poll && ($files || $gif), 422, "A poll can't have photos or a GIF.");
-        abort_if(AltTextPolicy::missingAny($user, count($files), (array) $request->input('alt', [])), 422, AltTextPolicy::MESSAGE);
+        abort_if($poll && ($files || $gif), 422, "A poll can't have photos, videos or a GIF.");
+
+        $this->checkVideos($files, 0);
+
+        abort_if(
+            AltTextPolicy::required($user) && collect($files)->contains(fn (UploadedFile $file, int $index) => ! GroupVideoService::accepts($file) && ! AltTextPolicy::described($alt[$index] ?? null)),
+            422,
+            AltTextPolicy::MESSAGE
+        );
 
         $post = new GroupPost;
         $post->group_id = $group->id;
@@ -316,10 +330,11 @@ class GroupPostsController extends GroupsApiController
             GroupPollService::create($post, $poll);
         }
 
-        $alt = (array) $request->input('alt', []);
+        $camera = $request->boolean('camera', true);
+        $converting = false;
 
         foreach ($files as $index => $file) {
-            $this->storeMedia($group, $post, $file, $index, $alt[$index] ?? null);
+            $converting = $this->storeMedia($group, $post, $file, $index, $alt[$index] ?? null, $camera) || $converting;
         }
 
         if ($gif) {
@@ -331,7 +346,13 @@ class GroupPostsController extends GroupsApiController
         GroupFeedService::add($group->id, $post->id);
         GroupApiService::touch($group);
         GroupSeenService::mark((int) $group->id, $pid);
-        GroupFederationService::postCreated($group, $post);
+
+        if ($converting) {
+            VideoConvertPipeline::dispatch((int) $post->id, true)->onQueue('mmo');
+        } else {
+            GroupFederationService::postCreated($group, $post);
+        }
+
         GroupNotificationService::posted($group, $post, GroupRichTextService::render($group, $content)['mentions']);
         GroupMentionLookupPipeline::queueFor(GroupMentionLookupPipeline::POST, (int) $post->id, $content);
 
@@ -370,9 +391,10 @@ class GroupPostsController extends GroupsApiController
             'title' => 'sometimes|nullable|string|max:'.self::TITLE_LENGTH,
             'media_order' => 'present|nullable|string|max:400',
             'media' => 'sometimes|array|max:'.self::MAX_MEDIA,
-            'media.*' => 'required|image|mimes:'.self::MIMES.'|max:'.(int) config_cache('pixelfed.max_photo_size'),
+            'media.*' => $this->mediaRule(),
             'alt' => 'sometimes|array|max:'.self::MAX_MEDIA,
             'alt.*' => 'nullable|string|max:'.(int) config_cache('pixelfed.max_altext_length'),
+            'camera' => 'sometimes|boolean',
         ]);
 
         $content = trim((string) $request->input('content', ''));
@@ -381,23 +403,30 @@ class GroupPostsController extends GroupsApiController
         $alt = (array) $request->input('alt', []);
         $existing = GroupMedia::whereStatusId($post->id)->where('is_comment', false)->get()->keyBy(fn (GroupMedia $media) => (string) $media->id);
 
-        abort_if(count($tokens) > self::MAX_MEDIA, 422, 'A post can have up to '.self::MAX_MEDIA.' photos.');
-        abort_if(count($tokens) !== count(array_unique($tokens)), 422, 'Each photo can only be added once.');
+        abort_if(count($tokens) > self::MAX_MEDIA, 422, 'A post can have up to '.self::MAX_MEDIA.' photos and videos.');
+        abort_if(count($tokens) !== count(array_unique($tokens)), 422, 'Each photo or video can only be added once.');
+
+        $added = [];
 
         foreach ($tokens as $token) {
             if (ctype_digit($token)) {
-                abort_unless($existing->has($token), 422, 'That photo is no longer part of this post.');
+                abort_unless($existing->has($token), 422, 'That photo or video is no longer part of this post.');
             } else {
-                abort_unless(preg_match('/^n(\d+)$/', $token, $match) === 1 && isset($files[(int) $match[1]]), 422, 'A new photo is missing.');
+                abort_unless(preg_match('/^n(\d+)$/', $token, $match) === 1 && isset($files[(int) $match[1]]), 422, 'A new photo or video is missing.');
+                $added[$token] = $files[(int) $match[1]];
             }
         }
+
+        $kept = $existing->filter(fn (GroupMedia $media, string|int $key) => in_array((string) $key, $tokens, true));
+
+        $this->checkVideos(array_values($added), $kept->filter(fn (GroupMedia $media) => GroupVideoService::is($media))->count());
 
         $title = $request->has('title') ? $this->title($request->input('title')) : $post->title;
         $hasPoll = GroupPollService::forPost($post->id) !== null;
 
-        abort_if($content === '' && $title === null && $tokens === [], 422, 'Write something or add a photo.');
+        abort_if($content === '' && $title === null && $tokens === [], 422, 'Write something or add a photo or video.');
         abort_if($hasPoll && $title === null, 422, 'A poll needs a question.');
-        abort_if($hasPoll && $tokens !== [], 422, "A poll can't have photos.");
+        abort_if($hasPoll && $tokens !== [], 422, "A poll can't have photos or videos.");
 
         $before = GroupEditService::snapshot($post);
         $caption = e($content);
@@ -407,12 +436,29 @@ class GroupPostsController extends GroupsApiController
             'description' => $describe($token, $existing->get($token)?->cw_summary),
         ], $tokens);
 
+        $camera = $request->boolean('camera', true);
+
         if ($caption === (string) $before['caption'] && $title === $before['title'] && $planned === $before['media']) {
+            if ($request->has('camera') && GroupCameraService::hide($kept, ! $camera)) {
+                GroupCameraService::forget($post->id);
+                GroupFederationService::postUpdated($group, $post);
+            }
+
             return response()->json(GroupApiService::posts([$post], $pid)[0] ?? null);
         }
 
+        $photo = function (string $token) use ($existing, $added): bool {
+            $media = $existing->get($token);
+
+            if ($media) {
+                return $media->provider === null && ! GroupVideoService::is($media);
+            }
+
+            return isset($added[$token]) && ! GroupVideoService::accepts($added[$token]);
+        };
+
         abort_if(
-            AltTextPolicy::required($user) && collect($planned)->contains(fn (array $item) => ! AltTextPolicy::described($item['description']) && $existing->get($item['id'])?->provider === null),
+            AltTextPolicy::required($user) && collect($planned)->contains(fn (array $item) => ! AltTextPolicy::described($item['description']) && $photo($item['id'])),
             422,
             AltTextPolicy::MESSAGE
         );
@@ -422,6 +468,8 @@ class GroupPostsController extends GroupsApiController
                 GroupContentService::deleteMedia($media);
             }
         }
+
+        $converting = false;
 
         foreach ($tokens as $index => $token) {
             $media = $existing->get($token);
@@ -434,8 +482,11 @@ class GroupPostsController extends GroupsApiController
                 continue;
             }
 
-            preg_match('/^n(\d+)$/', $token, $match);
-            $this->storeMedia($group, $post, $files[(int) $match[1]], $index, $describe($token, null));
+            $converting = $this->storeMedia($group, $post, $added[$token], $index, $describe($token, null), $camera) || $converting;
+        }
+
+        if ($request->has('camera')) {
+            GroupCameraService::hide($kept, ! $camera);
         }
 
         $post->caption = $caption;
@@ -446,9 +497,16 @@ class GroupPostsController extends GroupsApiController
         $post->save();
 
         GroupMediaService::del($post->id);
+        GroupCameraService::forget($post->id);
         GroupPostHashtag::whereGroupId($group->id)->whereStatusId($post->id)->delete();
         NewPostPipeline::dispatchSync($post);
-        GroupFederationService::postUpdated($group, $post);
+
+        if ($converting) {
+            VideoConvertPipeline::dispatch((int) $post->id, false)->onQueue('mmo');
+        } else {
+            GroupFederationService::postUpdated($group, $post);
+        }
+
         GroupApiService::forgetPost($group->id, $post->id);
         GroupMentionLookupPipeline::queueFor(GroupMentionLookupPipeline::POST, (int) $post->id, $content);
         GroupApiService::del($group->id);
@@ -592,7 +650,32 @@ class GroupPostsController extends GroupsApiController
         return $text !== '' ? $text : null;
     }
 
-    protected function storeMedia(Group $group, GroupPost $post, UploadedFile $file, int $index, ?string $alt): void
+    protected function mediaRule(): string
+    {
+        $types = implode(',', [...self::PHOTO_TYPES, ...GroupVideoService::types()]);
+
+        return 'required|file|mimetypes:'.$types.'|max:'.(int) config_cache('pixelfed.max_photo_size');
+    }
+
+    /**
+     * @param  array<int, UploadedFile>  $files
+     */
+    protected function checkVideos(array $files, int $kept): void
+    {
+        $videos = array_filter($files, fn (UploadedFile $file) => GroupVideoService::accepts($file));
+
+        if ($videos === []) {
+            return;
+        }
+
+        abort_if($kept + count($videos) > GroupVideoService::limit(), 422, GroupVideoService::limitMessage());
+
+        foreach ($videos as $video) {
+            abort_unless(GroupVideoService::playable($video), 422, GroupVideoService::UNPLAYABLE);
+        }
+    }
+
+    protected function storeMedia(Group $group, GroupPost $post, UploadedFile $file, int $index, ?string $alt, bool $camera = true): bool
     {
         $path = $file->storePublicly(GroupMediaService::path($group->id, $post->profile_id, $post->id));
 
@@ -607,7 +690,15 @@ class GroupPostsController extends GroupsApiController
         $media->cw_summary = $alt !== null && trim($alt) !== '' ? trim(strip_tags($alt)) : null;
         $media->save();
 
+        GroupCameraService::capture($media, ! $camera);
         GroupMediaService::prepare($media);
+
+        if (GroupVideoService::pending($media)) {
+            return true;
+        }
+
         ImageS3UploadPipeline::dispatchSync($media);
+
+        return false;
     }
 }

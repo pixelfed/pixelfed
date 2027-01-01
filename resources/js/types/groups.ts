@@ -286,7 +286,10 @@ export interface GroupsConfig {
     photo?: number
     alt?: number
     handle?: number
+    media?: number
+    videos?: number
   }
+  media_types?: string[]
   categories: GroupCategory[]
   federation?: boolean
   domain?: string
@@ -324,6 +327,8 @@ export interface GroupPostInput {
   gif?: KlipyItem | null
   language?: string
   poll?: GroupPollDraft | null
+  camera?: boolean
+  onProgress?: (fraction: number) => void
 }
 
 export interface GroupPostEditInput {
@@ -332,6 +337,8 @@ export interface GroupPostEditInput {
   order: string[]
   files: File[]
   alt: Record<string, string>
+  camera?: boolean
+  onProgress?: (fraction: number) => void
 }
 
 export interface GroupCommentEditInput {

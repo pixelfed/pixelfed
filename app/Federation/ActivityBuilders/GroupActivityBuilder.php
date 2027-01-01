@@ -10,11 +10,14 @@ use App\Models\GroupMedia;
 use App\Models\GroupPost;
 use App\Models\Profile;
 use App\Services\Groups\GroupApiService;
+use App\Services\Groups\GroupCameraService;
 use App\Services\Groups\GroupDialectService;
 use App\Services\Groups\GroupGifService;
 use App\Services\Groups\GroupPollService;
 use App\Services\Groups\GroupRichTextService;
+use App\Services\Groups\GroupVideoService;
 use App\Services\Klipy\KlipyMedia;
+use App\Services\Media\ExifData;
 use App\Services\PostLanguageService;
 use Illuminate\Support\Str;
 
@@ -55,6 +58,7 @@ class GroupActivityBuilder
             'votersCount' => 'toot:votersCount',
             'pixelfed' => 'http://pixelfed.org/ns#',
             'voterVisibility' => 'pixelfed:voterVisibility',
+            ...ExifData::NOTE_CONTEXT_TERMS,
         ],
     ];
 
@@ -174,8 +178,8 @@ class GroupActivityBuilder
             'url' => $url,
         ];
 
-        if ($images) {
-            $page['image'] = $images[0];
+        if ($cover = self::cover($images)) {
+            $page['image'] = $cover;
         }
 
         if ($tags) {
@@ -573,7 +577,13 @@ class GroupActivityBuilder
         }
 
         if ($line === '') {
-            return count($images) > 1 ? 'Photos' : 'Photo';
+            $videos = count(array_filter($images, fn ($image) => self::isVideo($image)));
+
+            if ($videos > 0 && $videos === count($images)) {
+                return $videos > 1 ? 'Videos' : 'Video';
+            }
+
+            return count($images) > 1 ? ($videos > 0 ? 'Photos and videos' : 'Photos') : 'Photo';
         }
 
         return Str::limit($line, self::TITLE_LENGTH - 1, '…');
@@ -654,8 +664,10 @@ class GroupActivityBuilder
                 continue;
             }
 
+            $video = GroupVideoService::is($item);
+
             $image = [
-                'type' => 'Image',
+                'type' => $video ? 'Document' : 'Image',
                 'url' => str_starts_with($url, 'http') ? $url : url($url),
                 'mediaType' => $klipy !== null ? $klipy['mime'] : ($gif !== null ? $gif['shared_mime'] : ($item->mime ?: 'image/jpeg')),
             ];
@@ -673,10 +685,72 @@ class GroupActivityBuilder
                 $image['blurhash'] = $item->blurhash;
             }
 
+            if ($video) {
+                $image = [...$image, ...self::videoFields($item)];
+            } elseif ($exif = GroupCameraService::exifData($item)) {
+                $image['exifData'] = $exif;
+            }
+
             $out[] = $image;
         }
 
         return $out;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $attachments
+     * @return array<string, mixed>|null
+     */
+    public static function cover(array $attachments): ?array
+    {
+        foreach ($attachments as $attachment) {
+            if (! self::isVideo($attachment)) {
+                return $attachment;
+            }
+
+            if (is_array($attachment['icon'] ?? null)) {
+                return $attachment['icon'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attachment
+     */
+    protected static function isVideo(array $attachment): bool
+    {
+        return str_starts_with((string) ($attachment['mediaType'] ?? ''), 'video/');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected static function videoFields(GroupMedia $media): array
+    {
+        $fields = [];
+        $poster = (string) $media->thumbnail_url;
+
+        if ($poster !== '') {
+            $extension = strtolower(pathinfo((string) parse_url($poster, PHP_URL_PATH), PATHINFO_EXTENSION));
+
+            $fields['icon'] = [
+                'type' => 'Image',
+                'mediaType' => match ($extension) {
+                    'webp' => 'image/webp',
+                    'png' => 'image/png',
+                    default => 'image/jpeg',
+                },
+                'url' => str_starts_with($poster, 'http') ? $poster : url($poster),
+            ];
+        }
+
+        if ($duration = GroupVideoService::duration($media)) {
+            $fields['duration'] = 'PT'.max(1, (int) round($duration)).'S';
+        }
+
+        return $fields;
     }
 
     protected static function wrap(string $type, array $object, string $id): array

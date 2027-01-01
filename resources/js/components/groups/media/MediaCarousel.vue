@@ -62,7 +62,7 @@ const arrow =
           v-for="(item, index) in media"
           :key="item.id"
           type="button"
-          :aria-label="photoLabel(index, media.length)"
+          :aria-label="photoLabel(index, media.length, item)"
           class="relative block size-full shrink-0 snap-center overflow-hidden"
           @click="emit('open', index)"
         >

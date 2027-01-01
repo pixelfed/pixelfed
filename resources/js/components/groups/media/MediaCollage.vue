@@ -29,7 +29,7 @@ const tile = 'relative block min-h-0 min-w-0 overflow-hidden bg-tile has-[img[da
   <button
     v-if="shown.length === 1"
     type="button"
-    :aria-label="photoLabel(0, media.length)"
+    :aria-label="photoLabel(0, media.length, shown[0])"
     :class="tile"
     class="w-full rounded-2xl"
     :style="singleStyle"
@@ -54,7 +54,7 @@ const tile = 'relative block min-h-0 min-w-0 overflow-hidden bg-tile has-[img[da
       v-for="(item, index) in shown"
       :key="item.id"
       type="button"
-      :aria-label="photoLabel(index, media.length)"
+      :aria-label="photoLabel(index, media.length, item)"
       :class="[tile, shown.length === 3 && index === 0 ? 'row-span-2' : '']"
       @click="emit('open', index)"
     >

@@ -36,7 +36,7 @@ function frame(item: MediaAttachment) {
       v-for="(item, index) in shown"
       :key="item.id"
       type="button"
-      :aria-label="photoLabel(index, media.length)"
+      :aria-label="photoLabel(index, media.length, item)"
       class="relative block w-full overflow-hidden rounded-2xl bg-tile has-[img[data-loaded]]:bg-transparent"
       :style="frame(item)"
       @click="emit('open', index)"

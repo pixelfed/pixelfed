@@ -16,6 +16,7 @@ use App\Services\Groups\GroupPrivacyService;
 use App\Services\Groups\GroupRemoteService;
 use App\Services\Groups\GroupSearchService;
 use App\Services\Groups\GroupSeenService;
+use App\Services\Groups\GroupVideoService;
 use App\Services\GroupService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Http\JsonResponse;
@@ -51,7 +52,10 @@ class GroupsController extends GroupsApiController
                 'photo' => (int) config_cache('pixelfed.max_photo_size'),
                 'alt' => (int) config_cache('pixelfed.max_altext_length'),
                 'handle' => GroupHandleService::MAX,
+                'media' => GroupPostsController::MAX_MEDIA,
+                'videos' => GroupVideoService::limit(),
             ],
+            'media_types' => [...GroupPostsController::PHOTO_TYPES, ...GroupVideoService::types()],
             'federation' => GroupFederationService::remote(),
             'private_software' => GroupPrivacyService::allowed(),
             'domain' => (string) config('pixelfed.domain.app'),

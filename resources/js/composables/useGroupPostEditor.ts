@@ -1,22 +1,18 @@
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useCameraView } from '@/composables/useCameraView'
+import { useGroupMediaDrafts } from '@/composables/useGroupMediaDrafts'
 import { useUpdateGroupPost } from '@/composables/useGroups'
-import { useSiteConfig } from '@/composables/useSiteConfig'
 import type { EditableMedia, MediaListEditor, RemovedMedia } from '@/composables/usePostEditor'
-import { readCameraExif } from '@/lib/exif'
-import { getErrorMessage } from '@/lib/http'
-import { canFit, fitPhoto, fittedNotice, tooLargeMessage } from '@/lib/photoFit'
 import type { GroupPost } from '@/types/groups'
-import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT } from '@/utils/groups'
-import { isVideo } from '@/utils/media'
+import { hasCamera } from '@/utils/camera'
+import { isVideo, posterUrl } from '@/utils/media'
 import { decodeEntities } from '@/utils/statuses'
 
-export const GROUP_MAX_MEDIA = 4
 export const GROUP_TITLE_MAX = 200
-const ACCEPT = GROUP_PHOTO_TYPES
 
 export function useGroupPostEditor(post: GroupPost) {
-  const { config } = useSiteConfig()
   const update = useUpdateGroupPost()
+  const { settings: mediaSettings } = useCameraView()
 
   const caption = ref(decodeEntities(post.content_text))
   const title = ref(post.title ?? '')
@@ -24,11 +20,12 @@ export function useGroupPostEditor(post: GroupPost) {
   const media = ref<EditableMedia[]>(
     post.media_attachments.map((item) => {
       const description = decodeEntities(item.description)
+      const video = isVideo(item)
       return {
         id: item.id,
-        kind: isVideo(item) ? 'video' : 'image',
+        kind: video ? 'video' : 'image',
         url: item.url,
-        previewUrl: item.preview_url || item.url,
+        previewUrl: video ? (posterUrl(item) ?? item.url) : item.preview_url || item.url,
         description,
         original: description,
       }
@@ -36,28 +33,61 @@ export function useGroupPostEditor(post: GroupPost) {
   )
   const removed = ref<RemovedMedia[]>([])
   const selectedId = ref<string | null>(media.value[0]?.id ?? null)
-  const files = new Map<string, File>()
-  const fitting = new Map<string, AbortController>()
-  const addError = ref('')
-  const addNotice = ref('')
-  let nextKey = 0
+  const progress = ref(0)
 
-  const maxBytes = computed(() => (config.value?.uploader?.max_photo_size ?? 15000) * 1024)
+  const drafts = useGroupMediaDrafts({
+    room: () => drafts.limit.value - saved().length,
+    videoRoom: () => drafts.videoLimit.value - saved().filter((item) => item.kind === 'video').length,
+  })
+
+  const cameraBaseline = !post.media_attachments.some((item) => item.camera_hidden === true)
+  const cameraShown = ref(cameraBaseline)
+  const cameraOn = computed(
+    () => (mediaSettings.value?.camera_mode ?? 'off') !== 'off' && !!mediaSettings.value?.camera_details,
+  )
+  const cameraKept = computed(() => {
+    const kept = new Set(saved().map((item) => item.id))
+    return post.media_attachments.some(
+      (item) => kept.has(item.id) && (hasCamera(item.camera) || item.camera_hidden === true),
+    )
+  })
+  const showCamera = computed(() => cameraOn.value && (cameraKept.value || drafts.hasCamera.value))
+
   const fingerprint = computed(() =>
     JSON.stringify({
       caption: caption.value.trim(),
       title: titleOpen.value ? title.value.trim() : '',
       media: media.value.map((item) => [item.id, item.description.trim()]),
+      camera: showCamera.value && cameraKept.value ? cameraShown.value : cameraBaseline,
     }),
   )
   const baseline = fingerprint.value
 
   const selected = computed(() => media.value.find((item) => item.id === selectedId.value) ?? null)
   const selectedIndex = computed(() => media.value.findIndex((item) => item.id === selectedId.value))
+  const selectedDraft = computed(() => (selectedId.value ? (drafts.find(selectedId.value) ?? null) : null))
   const dirty = computed(() => fingerprint.value !== baseline)
   const hasMedia = computed(() => media.value.length > 0 || removed.value.length > 0)
-  const canAdd = computed(() => media.value.length < GROUP_MAX_MEDIA)
-  const optimizing = computed(() => media.value.some((item) => item.optimizing))
+  const canAdd = computed(() => media.value.length < drafts.limit.value)
+  const optimizing = computed(() => drafts.busy.value)
+
+  function saved(): EditableMedia[] {
+    return media.value.filter((item) => !drafts.find(item.id))
+  }
+
+  watch(
+    () => drafts.drafts.value.map((draft) => `${draft.key}:${draft.previewUrl}:${draft.state}`).join('|'),
+    () => {
+      for (const item of media.value) {
+        const draft = drafts.find(item.id)
+        if (draft) {
+          item.url = draft.previewUrl
+          item.previewUrl = draft.previewUrl
+          item.optimizing = draft.state === 'checking' || draft.state === 'optimizing'
+        }
+      }
+    },
+  )
 
   function moveTo(from: number, to: number) {
     const list = [...media.value]
@@ -80,10 +110,8 @@ export function useGroupPostEditor(post: GroupPost) {
       return
     }
     const [item] = media.value.splice(index, 1)
-    fitting.get(item.id)?.abort()
-    if (files.has(item.id)) {
-      files.delete(item.id)
-      URL.revokeObjectURL(item.url)
+    if (drafts.find(item.id)) {
+      drafts.remove(item.id)
     } else {
       removed.value.push({ item, index })
     }
@@ -97,76 +125,35 @@ export function useGroupPostEditor(post: GroupPost) {
     if (!last) {
       return
     }
-    if (media.value.length >= GROUP_MAX_MEDIA) {
+    const videos = media.value.filter((item) => item.kind === 'video').length
+    if (media.value.length >= drafts.limit.value || (last.item.kind === 'video' && videos >= drafts.videoLimit.value)) {
       removed.value.push(last)
-      addError.value = `A post can have up to ${GROUP_MAX_MEDIA} photos.`
+      drafts.failure.value =
+        last.item.kind === 'video' && media.value.length < drafts.limit.value
+          ? 'Remove a video first to bring that one back.'
+          : `A post can have up to ${drafts.limit.value} ${drafts.nouns.value}.`
       return
     }
     media.value.splice(Math.min(last.index, media.value.length), 0, last.item)
     selectedId.value = last.item.id
   }
 
-  async function fit(id: string, file: File) {
-    const controller = new AbortController()
-    fitting.set(id, controller)
-    try {
-      const exif = await readCameraExif(file)
-      const fitted = await fitPhoto(
-        file,
-        { maxBytes: maxBytes.value, allowedTypes: ACCEPT },
-        { exif, signal: controller.signal },
-      )
-      const item = media.value.find((entry) => entry.id === id)
-      if (item && !controller.signal.aborted) {
-        files.set(id, fitted.file)
-        item.optimizing = false
-        addNotice.value = fittedNotice(fitted, maxBytes.value)
-      }
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        remove(id)
-        addError.value = getErrorMessage(error, 'One of those photos is too large.')
-      }
-    } finally {
-      if (fitting.get(id) === controller) {
-        fitting.delete(id)
-      }
-    }
-  }
-
   function add(list: FileList | File[]) {
-    addError.value = ''
-    addNotice.value = ''
-    for (const file of Array.from(list)) {
-      if (media.value.length >= GROUP_MAX_MEDIA) {
-        addError.value = `A post can have up to ${GROUP_MAX_MEDIA} photos.`
-        break
-      }
-      if (!ACCEPT.includes(file.type)) {
-        addError.value = `Photos must be ${GROUP_PHOTO_TYPES_TEXT}.`
+    for (const key of drafts.add(Array.from(list))) {
+      const draft = drafts.find(key)
+      if (!draft) {
         continue
       }
-      const oversized = file.size > maxBytes.value
-      if (oversized && !canFit(file, ACCEPT)) {
-        addError.value = tooLargeMessage(file, maxBytes.value)
-        continue
-      }
-      const id = `new-${nextKey++}`
-      const url = URL.createObjectURL(file)
-      files.set(id, file)
       media.value.push({
-        id,
-        kind: 'image',
-        url,
-        previewUrl: url,
+        id: draft.key,
+        kind: draft.kind,
+        url: draft.previewUrl,
+        previewUrl: draft.previewUrl,
         description: '',
         original: '',
-        optimizing: oversized,
+        optimizing: draft.state === 'checking' || draft.state === 'optimizing',
       })
-      selectedId.value = id
-      if (oversized) {
-        void fit(id, file)
-      }
+      selectedId.value = draft.key
     }
   }
 
@@ -175,14 +162,15 @@ export function useGroupPostEditor(post: GroupPost) {
     const uploads: File[] = []
     const alt: Record<string, string> = {}
     for (const item of media.value) {
-      const file = files.get(item.id)
-      const token = file ? `n${uploads.length}` : item.id
-      if (file) {
-        uploads.push(file)
+      const draft = drafts.find(item.id)
+      const token = draft ? `n${uploads.length}` : item.id
+      if (draft) {
+        uploads.push(draft.file)
       }
       order.push(token)
       alt[token] = item.description.trim()
     }
+    progress.value = 0
     update.mutate(
       {
         post,
@@ -192,20 +180,15 @@ export function useGroupPostEditor(post: GroupPost) {
           order,
           files: uploads,
           alt,
+          ...(showCamera.value ? { camera: cameraShown.value } : {}),
+          onProgress: (fraction) => {
+            progress.value = fraction
+          },
         },
       },
       { onSuccess },
     )
   }
-
-  onBeforeUnmount(() => {
-    fitting.forEach((controller) => controller.abort())
-    for (const item of media.value) {
-      if (files.has(item.id)) {
-        URL.revokeObjectURL(item.url)
-      }
-    }
-  })
 
   const list: MediaListEditor = { media, removed, selected, selectedId, selectedIndex, move, moveTo, remove, restore }
 
@@ -217,12 +200,15 @@ export function useGroupPostEditor(post: GroupPost) {
     removed,
     selected,
     selectedIndex,
+    selectedDraft,
     dirty,
     hasMedia,
     canAdd,
     optimizing,
-    addError,
-    addNotice,
+    progress,
+    cameraShown,
+    showCamera,
+    drafts,
     list,
     add,
     save,

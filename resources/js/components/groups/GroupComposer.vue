@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { KlipyItem } from '@/api/klipy'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import GroupDraftEditors from '@/components/groups/GroupDraftEditors.vue'
 import GroupFormatBar from '@/components/groups/GroupFormatBar.vue'
 import GroupDraftPreviewSheet from '@/components/groups/GroupDraftPreviewSheet.vue'
 import GroupPollEditor from '@/components/groups/GroupPollEditor.vue'
@@ -11,84 +12,88 @@ import GroupPostPeek from '@/components/groups/GroupPostPeek.vue'
 import GroupSimilarPosts from '@/components/groups/GroupSimilarPosts.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
+import SwitchRow from '@/components/SwitchRow.vue'
 import { altHint, missingAlt, useAltRequired } from '@/composables/useAltRequired'
+import { useCameraView } from '@/composables/useCameraView'
 import { useDropTarget } from '@/composables/useFileDrop'
+import { canEditDraft, draftClock, useGroupMediaDrafts } from '@/composables/useGroupMediaDrafts'
 import { useCreateGroupPost } from '@/composables/useGroups'
 import { useReorder } from '@/composables/useReorder'
 import { useSession } from '@/composables/useSession'
 import { useSiteConfig } from '@/composables/useSiteConfig'
-import { readCameraExif } from '@/lib/exif'
 import { getErrorMessage } from '@/lib/http'
-import { canFit, fitPhoto, fittedNotice, tooLargeMessage } from '@/lib/photoFit'
 import type { Group, GroupPollDraft, GroupPost } from '@/types/groups'
 import { primaryButton, secondaryButton } from '@/utils/form'
 import { emptyPoll, pollProblem } from '@/utils/groupPolls'
 import { similarSource } from '@/utils/groupSearch'
-import { GROUP_PHOTO_TYPES, GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
+import { GROUP_PHOTO_TYPES_TEXT, groupTakesTitles } from '@/utils/groups'
 import { takePastedImages } from '@/utils/paste'
 
-const MAX_MEDIA = 4
 const TITLE_MAX = 200
-const ACCEPT = GROUP_PHOTO_TYPES
+const GIF_ALT = 'gif'
 
 const props = defineProps<{
   group: Group
 }>()
-
-interface Draft {
-  key: number
-  file: File
-  preview: string
-  alt: string
-  optimizing: boolean
-}
 
 const { user } = useSession()
 const route = useRoute()
 const router = useRouter()
 const { config, limits } = useSiteConfig()
 const create = useCreateGroupPost(() => props.group.id)
+const media = useGroupMediaDrafts()
+const { drafts } = media
+const { settings: mediaSettings } = useCameraView()
 
 const open = ref(false)
 const text = ref('')
 const title = ref('')
 const titleOpen = ref(false)
 const poll = ref<GroupPollDraft | null>(null)
-const drafts = ref<Draft[]>([])
 const gif = ref<KlipyItem | null>(null)
 const gifAlt = ref('')
 const gifOpen = ref(false)
-const editingAlt = ref<number | null>(null)
+const editingAlt = ref<string | null>(null)
+const editingMedia = ref<string | null>(null)
+const camera = ref(true)
+const progress = ref(0)
 const peeking = ref<GroupPost | null>(null)
 const previewing = ref(false)
 const failure = ref('')
-const notice = ref('')
-const fitting = new Map<number, AbortController>()
 const root = ref<HTMLElement | null>(null)
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
-let nextKey = 0
 
-const maxBytes = computed(() => (config.value?.uploader?.max_photo_size ?? 15000) * 1024)
 const length = computed(() => [...text.value].length)
 const tooLong = computed(() => length.value > limits.value.captionLength)
 const titles = computed(() => groupTakesTitles(props.group))
 const titleText = computed(() => (poll.value || (titles.value && titleOpen.value) ? title.value.trim() : ''))
 const pollIssue = computed(() => (poll.value ? pollProblem(title.value, poll.value) : ''))
 const gifs = computed(() => !!config.value?.features?.gifs)
-const optimizing = computed(() => drafts.value.some((draft) => draft.optimizing))
+const full = computed(() => drafts.value.length >= media.limit.value)
+const addLabel = computed(() => (media.takesVideo.value ? 'Add photos or videos' : 'Add photos'))
+const photoCount = computed(() => drafts.value.filter((draft) => draft.kind === 'image').length)
+const problem = computed(() => failure.value || media.failure.value)
+const broken = computed(() => media.failed.value)
+const showCamera = computed(
+  () =>
+    (mediaSettings.value?.camera_mode ?? 'off') !== 'off' &&
+    !!mediaSettings.value?.camera_details &&
+    media.hasCamera.value,
+)
 const altRequired = useAltRequired()
 const altMissing = computed(() =>
   missingAlt(
     altRequired.value,
-    drafts.value.map((draft) => ({ alt: draft.alt, photo: true })),
+    drafts.value.map((draft) => ({ alt: draft.alt, photo: draft.kind === 'image' })),
   ),
 )
 const canPost = computed(
   () =>
     !create.isPending.value &&
-    !optimizing.value &&
+    !media.busy.value &&
+    !broken.value &&
     !tooLong.value &&
     altMissing.value === 0 &&
     !pollIssue.value &&
@@ -98,8 +103,16 @@ const editing = computed(() => drafts.value.find((draft) => draft.key === editin
 const previewPhotos = computed(() =>
   gif.value
     ? [{ url: gif.value.preview.url, alt: gifAlt.value }]
-    : drafts.value.map((draft) => ({ url: draft.preview, alt: draft.alt })),
+    : drafts.value.map((draft) => ({ url: draft.previewUrl, alt: draft.alt, video: draft.kind === 'video' })),
 )
+const postLabel = computed(() => {
+  if (!create.isPending.value) {
+    return 'Post'
+  }
+  return drafts.value.length > 0 && progress.value > 0 && progress.value < 1
+    ? `Posting ${Math.round(progress.value * 100)}%`
+    : 'Posting'
+})
 const canPreview = computed(() => !!text.value.trim() || !!titleText.value || drafts.value.length > 0 || !!gif.value)
 const similarText = computed(() => (open.value ? similarSource(titleText.value, text.value) : ''))
 const draftKey = computed(() => `pf:group-draft:${props.group.id}`)
@@ -219,7 +232,7 @@ function onGif(item: KlipyItem) {
 function removeGif() {
   gif.value = null
   gifAlt.value = ''
-  if (editingAlt.value === -1) {
+  if (editingAlt.value === GIF_ALT) {
     editingAlt.value = null
   }
 }
@@ -256,95 +269,33 @@ function onPaste(event: ClipboardEvent) {
 
 function addFiles(files: File[]) {
   failure.value = ''
-  notice.value = ''
 
   if (gif.value && files.length > 0) {
-    failure.value = 'Remove the GIF to add photos.'
+    failure.value = `Remove the GIF to add ${media.nouns.value}.`
     return
   }
 
-  for (const file of files) {
-    if (drafts.value.length >= MAX_MEDIA) {
-      failure.value = `You can add up to ${MAX_MEDIA} photos.`
-      break
-    }
-    if (!ACCEPT.includes(file.type)) {
-      failure.value = `Photos must be ${GROUP_PHOTO_TYPES_TEXT}.`
-      continue
-    }
-    const oversized = file.size > maxBytes.value
-    if (oversized && !canFit(file, ACCEPT)) {
-      failure.value = tooLargeMessage(file, maxBytes.value)
-      continue
-    }
-    const key = nextKey++
-    drafts.value.push({ key, file, preview: URL.createObjectURL(file), alt: '', optimizing: oversized })
-    if (oversized) {
-      void fitDraft(key, file)
-    }
-  }
+  media.add(files)
 
   if (drafts.value.length) {
     expand(false)
   }
 }
 
-async function fitDraft(key: number, file: File) {
-  const controller = new AbortController()
-  fitting.set(key, controller)
-  try {
-    const exif = await readCameraExif(file)
-    const fitted = await fitPhoto(
-      file,
-      { maxBytes: maxBytes.value, allowedTypes: ACCEPT },
-      { exif, signal: controller.signal },
-    )
-    const draft = drafts.value.find((item) => item.key === key)
-    if (draft && !controller.signal.aborted) {
-      draft.file = fitted.file
-      draft.optimizing = false
-      notice.value = fittedNotice(fitted, maxBytes.value)
-    }
-  } catch (error) {
-    if (!controller.signal.aborted) {
-      removeDraft(key)
-      failure.value = getErrorMessage(error, 'One of those photos is too large.')
-    }
-  } finally {
-    if (fitting.get(key) === controller) {
-      fitting.delete(key)
-    }
-  }
-}
+const reorder = useReorder(media.move, () => drafts.value.length)
 
-function moveDraft(from: number, to: number) {
-  const list = [...drafts.value]
-  if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) {
-    return
-  }
-  const [draft] = list.splice(from, 1)
-  list.splice(to, 0, draft)
-  drafts.value = list
-}
-
-const reorder = useReorder(moveDraft, () => drafts.value.length)
-
-function removeDraft(key: number) {
-  fitting.get(key)?.abort()
-  const draft = drafts.value.find((item) => item.key === key)
-  if (draft) {
-    URL.revokeObjectURL(draft.preview)
-  }
-  drafts.value = drafts.value.filter((item) => item.key !== key)
+function removeDraft(key: string) {
+  media.remove(key)
   if (editingAlt.value === key) {
     editingAlt.value = null
+  }
+  if (editingMedia.value === key) {
+    editingMedia.value = null
   }
 }
 
 function reset() {
-  fitting.forEach((controller) => controller.abort())
-  drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview))
-  drafts.value = []
+  media.reset()
   gif.value = null
   gifAlt.value = ''
   text.value = ''
@@ -352,8 +303,10 @@ function reset() {
   titleOpen.value = false
   poll.value = null
   editingAlt.value = null
+  editingMedia.value = null
+  camera.value = true
+  progress.value = 0
   failure.value = ''
-  notice.value = ''
   open.value = false
   previewing.value = false
 }
@@ -370,6 +323,7 @@ function submit() {
     return
   }
   failure.value = ''
+  progress.value = 0
   create.mutate(
     {
       content: text.value.trim(),
@@ -378,6 +332,10 @@ function submit() {
       alt: gif.value ? [gifAlt.value.trim()] : drafts.value.map((draft) => draft.alt.trim()),
       gif: gif.value,
       poll: poll.value ? { ...poll.value, options: poll.value.options.map((option) => option.trim()) } : null,
+      ...(showCamera.value ? { camera: camera.value } : {}),
+      onProgress: (fraction) => {
+        progress.value = fraction
+      },
     },
     {
       onSuccess: reset,
@@ -388,8 +346,8 @@ function submit() {
   )
 }
 
-function leftover(files: File[], photos: File[]): string {
-  const rest = files.filter((file) => !photos.includes(file))
+function leftover(files: File[], taken: File[]): string {
+  const rest = files.filter((file) => !taken.includes(file))
   if (rest.length === 0) {
     return ''
   }
@@ -400,25 +358,37 @@ function leftover(files: File[], photos: File[]): string {
   return videos ? ' · the videos stay behind' : ' · the other files stay behind'
 }
 
+function dropNoun(files: File[], count: number): string {
+  const videos = files.filter((file) => file.type.startsWith('video/')).length
+  if (videos === 0) {
+    return count === 1 ? 'photo' : 'photos'
+  }
+  if (videos === files.length) {
+    return count === 1 ? 'video' : 'videos'
+  }
+  return count === 1 ? 'file' : 'files'
+}
+
 useDropTarget(
   () => root.value,
   (files) => {
-    const photos = files.filter((file) => ACCEPT.includes(file.type))
-    const room = Math.max(0, MAX_MEDIA - drafts.value.length)
-    const adds = Math.min(room, photos.length)
+    const usable = files.filter((file) => media.takes(file))
+    const room = Math.max(0, media.limit.value - drafts.value.length)
+    const adds = Math.min(room, usable.length)
     let detail =
-      adds < photos.length
-        ? `The first ${adds} of ${photos.length} photos`
-        : `${adds} ${adds === 1 ? 'photo' : 'photos'}`
-    detail += leftover(files, photos)
-    if (photos.length === 0) {
-      detail = files.some((file) => file.type.startsWith('video/'))
-        ? 'Groups take photos only'
-        : `Groups take ${GROUP_PHOTO_TYPES_TEXT} photos`
+      adds < usable.length
+        ? `The first ${adds} of ${usable.length} ${dropNoun(usable, usable.length)}`
+        : `${adds} ${dropNoun(usable, adds)}`
+    detail += leftover(files, usable)
+    if (usable.length === 0) {
+      detail =
+        !media.takesVideo.value && files.some((file) => file.type.startsWith('video/'))
+          ? 'Groups take photos only'
+          : `Groups take ${GROUP_PHOTO_TYPES_TEXT} photos${media.takesVideo.value ? ' and MP4 videos' : ''}`
     } else if (gif.value) {
       detail = 'Remove the GIF first'
     } else if (room === 0) {
-      detail = `Your group post already has ${MAX_MEDIA} photos`
+      detail = `Your group post already has ${media.limit.value} ${media.nouns.value}`
     }
     return [
       {
@@ -426,20 +396,15 @@ useDropTarget(
         icon: 'people-outline',
         label: `Post in ${props.group.name}`,
         detail,
-        blocked: photos.length === 0 || !!gif.value || room === 0 || create.isPending.value,
+        blocked: usable.length === 0 || !!gif.value || room === 0 || create.isPending.value,
         take: () => {
-          addFiles(photos.slice(0, room))
+          addFiles(usable.slice(0, room))
           void expand()
         },
       },
     ]
   },
 )
-
-onBeforeUnmount(() => {
-  fitting.forEach((controller) => controller.abort())
-  drafts.value.forEach((draft) => URL.revokeObjectURL(draft.preview))
-})
 
 const roundShape = 'flex size-touch shrink-0 items-center justify-center rounded-full disabled:opacity-40'
 const roundButton = `${roundShape} bg-surface text-ink hover:bg-screen dark:bg-screen`
@@ -451,7 +416,7 @@ const roundPressed = `${roundShape} bg-primary text-on-primary`
     <input
       ref="fileInput"
       type="file"
-      :accept="ACCEPT.join(',')"
+      :accept="media.accept.value.join(',')"
       multiple
       class="sr-only"
       tabindex="-1"
@@ -464,7 +429,7 @@ const roundPressed = `${roundShape} bg-primary text-on-primary`
       <button type="button" class="flex h-full min-w-0 flex-1 items-center text-left text-mute" @click="expand()">
         <span class="truncate">Write something to the group</span>
       </button>
-      <button type="button" :class="roundButton" aria-label="Add photos" @click="pickPhotos">
+      <button type="button" :class="roundButton" :aria-label="addLabel" @click="pickPhotos">
         <AppIcon name="image-outline" :size="20" />
       </button>
       <button
@@ -558,34 +523,73 @@ const roundPressed = `${roundShape} bg-primary text-on-primary`
 
       <GroupPollEditor v-if="poll" v-model="poll" @remove="removePoll" />
 
-      <ul v-if="drafts.length" class="grid grid-cols-4 gap-2 @md:pl-[50px]" aria-label="Photos">
+      <ul
+        v-if="drafts.length"
+        class="grid grid-cols-4 gap-2 @md:pl-[50px]"
+        :aria-label="media.takesVideo.value ? 'Photos and videos' : 'Photos'"
+      >
         <li
           v-for="(draft, index) in drafts"
           :key="draft.key"
           v-bind="reorder.bind(index)"
           :tabindex="drafts.length > 1 ? 0 : undefined"
-          :aria-label="drafts.length > 1 ? `Photo ${index + 1} of ${drafts.length}` : undefined"
-          class="relative aspect-square overflow-hidden rounded-xl bg-screen"
+          :aria-label="
+            drafts.length > 1
+              ? `${draft.kind === 'video' ? 'Video' : 'Photo'} ${index + 1} of ${drafts.length}`
+              : undefined
+          "
+          class="@container relative aspect-square overflow-hidden rounded-xl"
           :class="[
+            draft.kind === 'video' ? 'bg-black' : 'bg-screen',
             reorder.over.value === index && reorder.from.value !== index
               ? 'shadow-[0_0_0_2px_var(--color-accent)]'
               : '',
             reorder.from.value === index ? 'opacity-40' : '',
           ]"
+          :data-group-draft="draft.kind"
         >
-          <img :src="draft.preview" :alt="draft.alt" draggable="false" class="size-full object-cover" />
+          <video
+            v-if="draft.kind === 'video'"
+            :src="draft.previewUrl"
+            muted
+            playsinline
+            preload="metadata"
+            draggable="false"
+            class="size-full object-cover"
+          />
+          <img v-else :src="draft.previewUrl" :alt="draft.alt" draggable="false" class="size-full object-cover" />
           <span
-            v-if="draft.optimizing"
-            class="absolute inset-0 flex items-center justify-center bg-black/45 text-white"
+            v-if="draft.state === 'checking' || draft.state === 'optimizing'"
+            class="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/45 text-white"
             role="status"
-            :aria-label="`Optimizing photo ${draft.file.name}`"
+            :aria-label="`${draft.state === 'checking' ? 'Checking' : 'Optimizing'} ${draft.kind === 'video' ? 'video' : 'photo'} ${draft.original.name}`"
           >
             <span class="size-5 rounded-full border-2 border-white/30 border-t-white motion-safe:animate-spin" />
+            <span v-if="draft.state === 'optimizing' && draft.progress > 0" class="text-micro font-bold tabular-nums">
+              {{ Math.round(draft.progress * 100) }}%
+            </span>
           </span>
+          <span
+            v-else-if="draft.state === 'error'"
+            aria-hidden="true"
+            class="absolute inset-0 flex items-center justify-center bg-black/60 text-white"
+          >
+            <AppIcon name="alert-circle-outline" :size="22" />
+          </span>
+          <button
+            v-if="canEditDraft(draft)"
+            type="button"
+            class="absolute top-1.5 left-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white"
+            :aria-label="`Edit ${draft.kind === 'video' ? 'video' : 'photo'} ${draft.original.name}`"
+            data-group-draft-edit
+            @click="editingMedia = draft.key"
+          >
+            <AppIcon :name="draft.kind === 'video' ? 'cut-outline' : 'options-outline'" :size="15" />
+          </button>
           <button
             type="button"
             class="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white"
-            :aria-label="`Remove photo ${draft.file.name}`"
+            :aria-label="`Remove ${draft.kind === 'video' ? 'video' : 'photo'} ${draft.original.name}`"
             @click="removeDraft(draft.key)"
           >
             <AppIcon name="close" :size="16" />
@@ -595,17 +599,25 @@ const roundPressed = `${roundShape} bg-primary text-on-primary`
             class="absolute bottom-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-micro font-bold"
             :class="draft.alt ? 'bg-white text-black' : 'bg-black/60 text-white'"
             :aria-pressed="editingAlt === draft.key"
-            :aria-label="`Describe photo ${draft.file.name}${altRequired && !draft.alt.trim() ? ', required' : ''}`"
-            :data-alt-missing="altRequired && !draft.alt.trim() ? '' : undefined"
+            :aria-label="`Describe ${draft.kind === 'video' ? 'video' : 'photo'} ${draft.original.name}${altRequired && draft.kind === 'image' && !draft.alt.trim() ? ', required' : ''}`"
+            :data-alt-missing="altRequired && draft.kind === 'image' && !draft.alt.trim() ? '' : undefined"
             @click="editingAlt = editingAlt === draft.key ? null : draft.key"
           >
-            {{ altRequired && !draft.alt.trim() ? '+ALT' : 'ALT' }}
+            {{ altRequired && draft.kind === 'image' && !draft.alt.trim() ? '+ALT' : 'ALT' }}
           </button>
+          <span
+            v-if="draftClock(draft)"
+            aria-hidden="true"
+            class="pointer-events-none absolute right-1.5 bottom-1.5 hidden h-[18px] items-center gap-0.5 rounded-[5px] bg-black/60 px-[5px] text-[10px] font-bold text-white @min-[110px]:flex"
+          >
+            <AppIcon name="videocam-outline" :size="11" />
+            {{ draftClock(draft) }}
+          </span>
         </li>
       </ul>
       <p v-if="drafts.length > 1" class="text-caption text-mute @md:pl-[50px]">
-        <span class="pointer-coarse:hidden">Drag the photos to change the order.</span>
-        <span class="hidden pointer-coarse:inline">Press and hold a photo to drag it.</span>
+        <span class="pointer-coarse:hidden">Drag to change the order.</span>
+        <span class="hidden pointer-coarse:inline">Press and hold to drag.</span>
       </p>
 
       <div v-if="gif" class="flex flex-col gap-2 @md:pl-[50px]">
@@ -634,14 +646,14 @@ const roundPressed = `${roundShape} bg-primary text-on-primary`
             type="button"
             class="absolute right-1.5 bottom-1.5 rounded-md px-1.5 py-0.5 text-micro font-bold"
             :class="gifAlt ? 'bg-white text-black' : 'bg-black/60 text-white'"
-            :aria-pressed="editingAlt === -1"
+            :aria-pressed="editingAlt === GIF_ALT"
             aria-label="Describe the GIF"
-            @click="editingAlt = editingAlt === -1 ? null : -1"
+            @click="editingAlt = editingAlt === GIF_ALT ? null : GIF_ALT"
           >
             ALT
           </button>
         </div>
-        <label v-if="editingAlt === -1" class="flex flex-col gap-1.5">
+        <label v-if="editingAlt === GIF_ALT" class="flex flex-col gap-1.5">
           <span class="text-small font-semibold text-mute">Describe this GIF</span>
           <input
             v-model="gifAlt"
@@ -655,26 +667,66 @@ const roundPressed = `${roundShape} bg-primary text-on-primary`
 
       <label v-if="editing" class="flex flex-col gap-1.5 @md:pl-[50px]">
         <span class="text-small font-semibold text-mute">
-          Describe this photo
-          <span v-if="altRequired" class="font-normal">(required)</span>
+          Describe this {{ editing.kind === 'video' ? 'video' : 'photo' }}
+          <span v-if="altRequired && editing.kind === 'image'" class="font-normal">(required)</span>
         </span>
         <input
           v-model="editing.alt"
-          :aria-required="altRequired || undefined"
+          :aria-required="(altRequired && editing.kind === 'image') || undefined"
           type="text"
           :maxlength="limits.altTextLength"
-          placeholder="What is in the photo?"
+          :placeholder="editing.kind === 'video' ? 'What happens in the video?' : 'What is in the photo?'"
           class="h-11 w-full rounded-xl border border-edge bg-bg px-3.5 text-[15px] outline-none placeholder:text-mute focus-visible:border-ink"
         />
       </label>
 
-      <p v-if="notice && !failure" class="text-caption text-mute @md:pl-[50px]" role="status">{{ notice }}</p>
-      <p v-if="failure" class="text-caption text-like @md:pl-[50px]" role="alert">{{ failure }}</p>
+      <SwitchRow
+        v-if="showCamera"
+        v-model="camera"
+        label="Camera details"
+        hint="Show the camera and settings on this post."
+        class="@md:pl-[50px]"
+        data-group-camera-toggle
+      />
+
+      <p
+        v-if="media.notice.value && !problem && !broken"
+        class="text-caption text-mute @md:pl-[50px]"
+        role="status"
+        data-group-media-notice
+      >
+        {{ media.notice.value }}
+      </p>
+      <p v-if="problem" class="text-caption text-like @md:pl-[50px]" role="alert">{{ problem }}</p>
+      <p
+        v-else-if="broken"
+        class="flex flex-wrap items-center gap-x-3 text-caption text-like @md:pl-[50px]"
+        role="alert"
+        data-group-media-error
+      >
+        {{ broken.error }}
+        <button
+          v-if="broken.video?.problem === 'too-long'"
+          type="button"
+          class="min-h-touch font-semibold text-accent"
+          @click="editingMedia = broken.key"
+        >
+          Trim
+        </button>
+        <button
+          v-else-if="broken.video?.problem !== 'unsupported'"
+          type="button"
+          class="min-h-touch font-semibold text-accent"
+          @click="media.retry(broken.key)"
+        >
+          Try again
+        </button>
+      </p>
       <p v-else-if="poll" class="text-caption text-mute @md:pl-[50px]" role="status" data-group-poll-hint>
         {{ pollIssue || 'Your poll is ready to post.' }}
       </p>
       <p v-else-if="altMissing" class="text-caption text-mute @md:pl-[50px]" role="status" data-group-alt-hint>
-        {{ altHint(altMissing, drafts.length, 'post') }}
+        {{ altHint(altMissing, photoCount, 'post') }}
       </p>
       <p v-else class="text-caption text-mute @md:pl-[50px]" data-group-format-hint>
         Select text and pick a style, or type Markdown. Tap ? for the full list.
@@ -684,8 +736,8 @@ const roundPressed = `${roundShape} bg-primary text-on-primary`
         <button
           type="button"
           :class="roundButton"
-          aria-label="Add photos"
-          :disabled="drafts.length >= MAX_MEDIA || !!gif || !!poll"
+          :aria-label="addLabel"
+          :disabled="full || !!gif || !!poll"
           @click="pickPhotos"
         >
           <AppIcon name="image-outline" :size="20" />
@@ -749,7 +801,7 @@ const roundPressed = `${roundShape} bg-primary text-on-primary`
             Preview
           </button>
           <button type="submit" :class="primaryButton" :disabled="!canPost">
-            {{ create.isPending.value ? 'Posting' : 'Post' }}
+            {{ postLabel }}
           </button>
         </div>
       </div>
@@ -771,5 +823,6 @@ const roundPressed = `${roundShape} bg-primary text-on-primary`
       @show="showIssue"
     />
     <KlipyPicker v-if="gifOpen" @pick="onGif" @close="gifOpen = false" />
+    <GroupDraftEditors v-model="editingMedia" :media="media" />
   </div>
 </template>

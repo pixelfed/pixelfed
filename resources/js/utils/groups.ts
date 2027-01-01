@@ -9,13 +9,17 @@ import type {
   GroupReportReason,
   GroupRole,
 } from '@/types/groups'
+import type { MediaAttachment } from '@/types/pixelfed'
 import type { IconName } from '@/utils/ionicons'
+import { isGif, isVideo, posterUrl } from '@/utils/media'
 
 export type GroupTab = 'discussion' | 'media' | 'topics' | 'members' | 'about'
 
 export const GROUP_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 
 export const GROUP_PHOTO_TYPES_TEXT = 'JPEG, PNG, GIF or WebP'
+
+export const GROUP_MAX_MEDIA = 4
 
 export const GROUP_TABS: { key: GroupTab; label: string }[] = [
   { key: 'discussion', label: 'Discussion' },
@@ -272,8 +276,28 @@ export function privateSoftwareText(list: GroupPrivateSoftware[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
-export function photoLabel(index: number, total: number): string {
-  return total > 1 ? `View photo ${index + 1} of ${total}` : 'View photo'
+export function isClip(media?: MediaAttachment | null): boolean {
+  return isVideo(media) && !isGif(media)
+}
+
+export function mediaThumb(media?: MediaAttachment | null): string | null {
+  if (!media) {
+    return null
+  }
+  return isClip(media) ? (posterUrl(media) ?? null) : media.preview_url || media.url
+}
+
+export function mediaNoun(media: MediaAttachment[]): string {
+  const clips = media.filter((item) => isClip(item)).length
+  if (clips > 0 && clips === media.length) {
+    return clips === 1 ? 'Video' : 'Videos'
+  }
+  return media.length === 1 ? 'Photo' : clips > 0 ? 'Photos and videos' : 'Photos'
+}
+
+export function photoLabel(index: number, total: number, media?: MediaAttachment | null): string {
+  const what = isGif(media) ? 'View GIF' : isVideo(media) ? 'Play video' : 'View photo'
+  return total > 1 ? `${what} ${index + 1} of ${total}` : what
 }
 
 export interface GroupPostPreview {
@@ -289,10 +313,11 @@ export function groupPostPreview(post: GroupPost): GroupPostPreview {
   const [first, ...rest] = text.split(/\n+/)
   const photos = post.media_attachments.length
   const media = post.media_attachments[0]
-  const fallback = photos ? (photos === 1 ? 'Photo' : `${photos} photos`) : (post.link?.domain ?? 'Post')
+  const noun = mediaNoun(post.media_attachments)
+  const fallback = photos ? (photos === 1 ? noun : `${photos} ${noun.toLowerCase()}`) : (post.link?.domain ?? 'Post')
   const headline = post.title?.trim() || first || fallback
   const excerpt = post.title?.trim() ? text : rest.join(' ')
-  const image = media ? media.preview_url || media.url : (post.link?.image ?? null)
+  const image = media ? mediaThumb(media) : (post.link?.image ?? null)
   const raw = media ? Number(media.meta?.original?.aspect ?? 0) : post.link?.image ? 1.91 : 0
   const aspect = raw > 0 ? Math.min(1.91, Math.max(0.8, raw)) : 1.5
 

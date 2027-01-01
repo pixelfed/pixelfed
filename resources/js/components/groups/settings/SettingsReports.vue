@@ -8,7 +8,7 @@ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
 import { getErrorMessage } from '@/lib/http'
 import type { Group, GroupReport } from '@/types/groups'
 import { pluralize, timeAgo } from '@/utils/format'
-import { groupPostRoute, reportReasonLabel } from '@/utils/groups'
+import { groupPostRoute, mediaThumb, reportReasonLabel } from '@/utils/groups'
 
 const props = defineProps<{
   group: Group
@@ -137,14 +137,19 @@ const button = 'inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[1
               {{ text(report) }}
             </p>
             <div v-if="report.post?.media_attachments.length" class="flex gap-1.5 pt-1">
-              <img
-                v-for="media in report.post.media_attachments.slice(0, 4)"
-                :key="media.id"
-                :src="media.preview_url || media.url"
-                :alt="media.description || ''"
-                class="size-20 rounded-lg object-cover"
-                :class="report.post.sensitive ? 'blur-md' : ''"
-              />
+              <template v-for="media in report.post.media_attachments.slice(0, 4)" :key="media.id">
+                <img
+                  v-if="mediaThumb(media)"
+                  :src="mediaThumb(media) ?? undefined"
+                  :alt="media.description || ''"
+                  class="size-20 rounded-lg object-cover"
+                  :class="report.post.sensitive ? 'blur-md' : ''"
+                />
+                <span v-else class="flex size-20 items-center justify-center rounded-lg bg-tile text-ink-soft">
+                  <AppIcon name="videocam-outline" :size="22" />
+                  <span class="sr-only">Video</span>
+                </span>
+              </template>
             </div>
             <RouterLink
               v-if="report.post"
