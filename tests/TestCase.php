@@ -4,11 +4,17 @@ namespace Tests;
 
 use App\Util\ActivityPub\KeyPair;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Foundation\Testing\WithCachedCommands;
+use Illuminate\Foundation\Testing\WithCachedConfig;
+use Illuminate\Foundation\Testing\WithCachedEvents;
+use Illuminate\Foundation\Testing\WithCachedRoutes;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Sleep;
 
 abstract class TestCase extends BaseTestCase
 {
+    use WithCachedCommands, WithCachedConfig, WithCachedEvents, WithCachedRoutes;
+
     private const KEY_PAIR_POOL_SIZE = 8;
 
     private static array $keyPairPool = [];
