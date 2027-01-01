@@ -4,6 +4,7 @@ use App\Jobs\HomeFeedPipeline\FeedUnfollowPipeline;
 use App\Models\Follower;
 use App\Models\Profile;
 use App\Models\User;
+use App\Services\SnowflakeService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 
@@ -35,13 +36,20 @@ describe('remove-all', function () {
         // More than one chunk (chunkById uses 100) to exercise pagination past
         // the first chunk, which is exactly where the missing-key bug threw.
         $followerCount = 150;
-        for ($i = 0; $i < $followerCount; $i++) {
-            Follower::create([
-                'profile_id' => Profile::factory()->create()->id,
-                'following_id' => $profile->id,
-                'local_profile' => true,
-            ]);
-        }
+        $users = User::factory()->count($followerCount)->raw(fn () => ['profile_id' => SnowflakeService::next()]);
+        $profileIds = array_column($users, 'profile_id');
+
+        User::query()->fillAndInsert($users);
+        Profile::query()->insertUsing(
+            ['id', 'user_id', 'username', 'name', 'created_at', 'updated_at'],
+            User::query()->whereIn('profile_id', $profileIds)
+                ->select('profile_id', 'id', 'username', 'name', 'created_at', 'updated_at')
+        );
+        Follower::query()->fillAndInsert(array_map(fn ($id) => [
+            'profile_id' => $id,
+            'following_id' => $profile->id,
+            'local_profile' => true,
+        ], $profileIds));
 
         expect(Follower::whereFollowingId($profile->id)->count())->toBe($followerCount);
 

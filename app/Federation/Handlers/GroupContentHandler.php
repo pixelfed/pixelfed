@@ -24,6 +24,7 @@ use App\Services\Groups\GroupNotificationService;
 use App\Services\Groups\GroupPollService;
 use App\Services\Groups\GroupRemoteMediaService;
 use App\Services\Groups\GroupRichTextService;
+use App\Services\Groups\GroupVideoService;
 use App\Services\GroupService;
 use App\Services\PostLanguageService;
 use App\Util\ActivityPub\Helpers;
@@ -436,7 +437,7 @@ class GroupContentHandler
         }
 
         $content = self::content($object, self::COMMENT_LENGTH);
-        $images = array_slice($content['images'], 0, 1);
+        $images = array_slice(self::photos($content['images']), 0, 1);
 
         if ($content['text'] === '' && ! $images) {
             return null;
@@ -603,7 +604,7 @@ class GroupContentHandler
         $comment->language = PostLanguageService::fromObject($object) ?? $comment->language;
         $comment->metadata = self::encodeMetadata(['url' => $content['url']]);
 
-        $media = self::replaceMedia($group, $comment, array_slice($content['images'], 0, 1));
+        $media = self::replaceMedia($group, $comment, array_slice(self::photos($content['images']), 0, 1));
         $comment->type = $media ? 'photo' : 'text';
         $comment->media_ids = $media ? (string) json_encode(array_map('strval', $media)) : null;
         $comment->edited_at = Carbon::now();
@@ -721,7 +722,7 @@ class GroupContentHandler
     }
 
     /**
-     * @param  list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null}>  $images
+     * @param  list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null, poster?: string|null, duration?: float|null, exif?: mixed}>  $images
      * @return list<int>
      */
     protected static function replaceMedia(Group $group, GroupPost|GroupComment $item, array $images): array
@@ -748,7 +749,7 @@ class GroupContentHandler
     }
 
     /**
-     * @return array{title: string|null, text: string, html: string|null, images: list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null}>, link: array{url: string, image: string|null}|null, sensitive: bool, spoiler: string|null, url: string|null, published: Carbon}
+     * @return array{title: string|null, text: string, html: string|null, images: list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null, poster?: string|null, duration?: float|null, exif?: mixed}>, link: array{url: string, image: string|null}|null, sensitive: bool, spoiler: string|null, url: string|null, published: Carbon}
      */
     public static function content(array $object, int $length): array
     {
@@ -786,15 +787,20 @@ class GroupContentHandler
                 continue;
             }
 
-            if (self::isImage($type, $mime, $url)) {
+            $video = self::isVideo($type, $mime);
+
+            if ($video || self::isImage($type, $mime, $url)) {
                 if (count($images) < self::MAX_IMAGES) {
                     $images[] = [
                         'url' => $url,
-                        'mime' => $mime && str_starts_with($mime, 'image/') ? $mime : null,
+                        'mime' => $mime && ($video || str_starts_with($mime, 'image/')) ? $mime : null,
                         'name' => self::alt($attachment['name'] ?? $attachment['summary'] ?? null),
                         'width' => is_numeric($attachment['width'] ?? null) ? (int) $attachment['width'] : null,
                         'height' => is_numeric($attachment['height'] ?? null) ? (int) $attachment['height'] : null,
                         'blurhash' => is_string($attachment['blurhash'] ?? null) ? mb_substr($attachment['blurhash'], 0, 100) : null,
+                        'poster' => $video ? self::url($attachment['icon'] ?? $attachment['preview'] ?? null) : null,
+                        'duration' => $video ? self::seconds($attachment['duration'] ?? null) : null,
+                        'exif' => $video ? null : ($attachment['exifData'] ?? null),
                     ];
                 }
 
@@ -884,6 +890,35 @@ class GroupContentHandler
         $lines = array_map(fn ($line) => rtrim($line), preg_split('/\R/u', $text) ?: []);
 
         return trim((string) preg_replace("/\n{3,}/", "\n\n", implode("\n", $lines)));
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $media
+     * @return list<array<string, mixed>>
+     */
+    protected static function photos(array $media): array
+    {
+        return array_values(array_filter($media, fn (array $item) => ! str_starts_with((string) ($item['mime'] ?? ''), 'video/')));
+    }
+
+    protected static function isVideo(string $type, ?string $mime): bool
+    {
+        return in_array($type, ['Video', 'Document'], true) && in_array($mime, GroupVideoService::REMOTE_TYPES, true);
+    }
+
+    protected static function seconds(mixed $value): ?float
+    {
+        if (is_numeric($value)) {
+            return (float) $value > 0 ? round((float) $value, 2) : null;
+        }
+
+        if (! is_string($value) || preg_match('/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/', $value, $match) !== 1) {
+            return null;
+        }
+
+        $seconds = (int) ($match[1] ?? 0) * 3600 + (int) ($match[2] ?? 0) * 60 + (float) ($match[3] ?? 0);
+
+        return $seconds > 0 ? round($seconds, 2) : null;
     }
 
     protected static function isImage(string $type, ?string $mime, string $url): bool

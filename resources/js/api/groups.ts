@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig } from 'axios'
 import { deleteJson, getJson, postJson, putJson } from '@/lib/http'
 import type {
   Group,
@@ -52,6 +53,20 @@ import type { GroupSearchParams } from '@/utils/groupSearch'
 const BASE = '/api/v1.2/groups'
 
 export type GroupSort = 'popular' | 'new' | 'active'
+
+function uploading(files: number, onProgress?: (fraction: number) => void): AxiosRequestConfig | undefined {
+  if (files === 0) {
+    return undefined
+  }
+  return {
+    timeout: 0,
+    onUploadProgress: (event) => {
+      if (onProgress && event.total) {
+        onProgress(event.loaded / event.total)
+      }
+    },
+  }
+}
 
 function query(params: Record<string, string | number | null | undefined>): string {
   const search = new URLSearchParams()
@@ -283,7 +298,10 @@ export function createGroupPost(id: string, input: GroupPostInput): Promise<Grou
     body.set('poll[expires_in]', String(input.poll.expiresIn))
     body.set('poll[voters]', input.poll.voters)
   }
-  return postJson<GroupPost>(`${BASE}/${id}/posts`, body)
+  if (input.camera !== undefined) {
+    body.set('camera', input.camera ? '1' : '0')
+  }
+  return postJson<GroupPost>(`${BASE}/${id}/posts`, body, uploading(input.media.length, input.onProgress))
 }
 
 export function voteGroupPoll(id: string, postId: string, choices: number[]): Promise<GroupPoll> {
@@ -323,7 +341,10 @@ export function updateGroupPost(id: string, postId: string, input: GroupPostEdit
   for (const [token, text] of Object.entries(input.alt)) {
     body.set(`alt[${token}]`, text)
   }
-  return postJson<GroupPost>(`${BASE}/${id}/posts/${postId}`, body)
+  if (input.camera !== undefined) {
+    body.set('camera', input.camera ? '1' : '0')
+  }
+  return postJson<GroupPost>(`${BASE}/${id}/posts/${postId}`, body, uploading(input.files.length, input.onProgress))
 }
 
 export function updateGroupComment(id: string, commentId: string, input: GroupCommentEditInput): Promise<GroupComment> {

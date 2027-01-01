@@ -11,7 +11,7 @@ use App\Services\Klipy\KlipyService;
 class GroupRemoteMediaService
 {
     /**
-     * @param  list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null}>  $images
+     * @param  list<array{url: string, mime: string|null, name: string|null, width: int|null, height: int|null, blurhash: string|null, poster?: string|null, duration?: float|null, exif?: mixed}>  $images
      * @return list<int>
      */
     public static function attach(Group $group, GroupPost|GroupComment $item, array $images): array
@@ -35,16 +35,33 @@ class GroupRemoteMediaService
             $media->cw_summary = $image['name'];
             $media->order = $index + 1;
             $media->local_user = 0;
+
+            $video = str_starts_with((string) $image['mime'], 'video/');
+
+            if ($video) {
+                $media->thumbnail_url = $image['poster'] ?? null;
+                $media->metadata = ['video' => ['poster' => null, 'duration' => $image['duration'] ?? null, 'convert' => false]];
+            }
+
             $media->save();
+
+            if (! $video) {
+                GroupCameraService::captureRemote($media, $image['exif'] ?? null);
+            }
 
             $ids[] = (int) $media->id;
 
-            if (! KlipyService::isKlipyUrl($image['url'])) {
+            if (! $video && ! KlipyService::isKlipyUrl($image['url'])) {
                 GroupImageCopyService::queue('photo', (int) $group->id, (int) $media->id);
             }
         }
 
-        $comment ? GroupMediaService::delComment((int) $item->id) : GroupMediaService::del($item->id);
+        if ($comment) {
+            GroupMediaService::delComment((int) $item->id);
+        } else {
+            GroupMediaService::del($item->id);
+            GroupCameraService::forget($item->id);
+        }
 
         return $ids;
     }

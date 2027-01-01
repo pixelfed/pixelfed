@@ -37,6 +37,12 @@ class GroupMediaService
             return;
         }
 
+        if (GroupVideoService::is($media)) {
+            GroupVideoService::process($media);
+
+            return;
+        }
+
         if (GroupPhotoService::optimize($media)) {
             return;
         }
@@ -90,23 +96,27 @@ class GroupMediaService
     {
         $klipy = KlipyMedia::is($media);
         $gifv = GroupGifService::isGifv($media) || KlipyMedia::isGifv($media);
-        $video = $klipy && ! $gifv && str_starts_with((string) $media->mime, 'video/');
+        $video = ! $gifv && str_starts_with((string) $media->mime, 'video/');
+        $original = $media->width && $media->height ? [
+            'width' => (int) $media->width,
+            'height' => (int) $media->height,
+            'aspect' => round($media->width / $media->height, 4),
+        ] : null;
+        $duration = $video ? GroupVideoService::duration($media) : null;
+
+        if ($original !== null && $duration !== null) {
+            $original['duration'] = $duration;
+        }
 
         return [
             'id' => (string) $media->id,
             'type' => $gifv ? 'gifv' : ($video ? 'video' : 'Document'),
             'url' => $media->url(),
-            'preview_url' => ($gifv || $klipy) && $media->thumbnail_url ? $media->thumbnail_url : $media->url(),
+            'preview_url' => ($gifv || $klipy || $video) && $media->thumbnail_url ? $media->thumbnail_url : $media->url(),
             'remote_url' => $media->url,
             'description' => $media->cw_summary,
             'blurhash' => $media->blurhash ?? 'U4Rfzst8?bt7ogayj[j[~pfQ9Goe%Mj[WBay',
-            'meta' => $media->width && $media->height ? [
-                'original' => [
-                    'width' => (int) $media->width,
-                    'height' => (int) $media->height,
-                    'aspect' => round($media->width / $media->height, 4),
-                ],
-            ] : null,
+            'meta' => $original !== null ? ['original' => $original] : null,
         ];
     }
 

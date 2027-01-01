@@ -30,11 +30,13 @@ class GroupContentService
                 Storage::delete($item->media_path);
             }
             GroupGifService::purge($item);
+            GroupVideoService::purge($item);
             ImageS3DeletePipeline::dispatch($item)->onQueue('groups');
         }
 
         GroupMedia::whereStatusId($post->id)->delete();
         GroupMediaService::del($post->id);
+        GroupCameraService::forget($post->id);
 
         $comments = GroupComment::whereGroupId($group->id)->whereStatusId($post->id)->pluck('id');
         self::deleteCommentMedia($comments->all());
@@ -127,6 +129,7 @@ class GroupContentService
                 Storage::delete($item->media_path);
             }
             GroupGifService::purge($item);
+            GroupVideoService::purge($item);
             ImageS3DeletePipeline::dispatch($item)->onQueue('groups');
             $item->delete();
         }
@@ -145,6 +148,7 @@ class GroupContentService
         }
 
         GroupGifService::purge($item);
+        GroupVideoService::purge($item);
         ImageS3DeletePipeline::dispatch($item)->onQueue('groups');
         $item->delete();
     }

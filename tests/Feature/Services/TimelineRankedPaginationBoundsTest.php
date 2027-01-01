@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Concerns\SortedSetTimeline;
 use App\Services\HomeTimelineService;
 use App\Services\NetworkTimelineService;
 use App\Services\PublicTimelineService;
@@ -36,6 +37,30 @@ afterEach(function () {
 const RANKED_BOUNDS_ID_BASE = 1_000_000_000_000_000_000;
 
 const RANKED_BOUNDS_ID_STEP = 8_388_608_000;
+
+function seedRankedBounds(string $key, callable $add, array $ids): void
+{
+    Redis::del($key);
+
+    $last = array_pop($ids);
+    if ($ids) {
+        $timeline = new class
+        {
+            use SortedSetTimeline {
+                snowflakeScore as public;
+            }
+        };
+
+        $members = [];
+        foreach ($ids as $id) {
+            $members[$id] = $timeline::snowflakeScore($id);
+        }
+
+        Redis::zadd($key, $members);
+    }
+
+    $add($last);
+}
 
 /** Build a random, strictly-increasing set of snowflake ids. */
 function randomIdSet(int $count): array
@@ -76,16 +101,19 @@ function rankedServices(): array
 {
     return [
         'home' => [
+            HomeTimelineService::CACHE_KEY.RANKED_BOUNDS_HOME_PID,
             fn ($val) => HomeTimelineService::add(RANKED_BOUNDS_HOME_PID, $val),
             fn ($cursor, $limit) => HomeTimelineService::getRankedMaxId(RANKED_BOUNDS_HOME_PID, $cursor, $limit),
             fn ($cursor, $limit) => HomeTimelineService::getRankedMinId(RANKED_BOUNDS_HOME_PID, $cursor, $limit),
         ],
         'public' => [
+            PublicTimelineService::CACHE_KEY,
             fn ($val) => PublicTimelineService::add($val),
             fn ($cursor, $limit) => PublicTimelineService::getRankedMaxId($cursor, $limit),
             fn ($cursor, $limit) => PublicTimelineService::getRankedMinId($cursor, $limit),
         ],
         'network' => [
+            NetworkTimelineService::CACHE_KEY,
             fn ($val) => NetworkTimelineService::add($val),
             fn ($cursor, $limit) => NetworkTimelineService::getRankedMaxId($cursor, $limit),
             fn ($cursor, $limit) => NetworkTimelineService::getRankedMinId($cursor, $limit),
@@ -94,20 +122,11 @@ function rankedServices(): array
 }
 
 it('keeps getRankedMaxId below the cursor and capped at limit across random inputs', function (string $name) {
-    [$add, $maxId, $minId] = rankedServices()[$name];
-    $key = [
-        'home' => HomeTimelineService::CACHE_KEY.RANKED_BOUNDS_HOME_PID,
-        'public' => PublicTimelineService::CACHE_KEY,
-        'network' => NetworkTimelineService::CACHE_KEY,
-    ][$name];
+    [$key, $add, $maxId] = rankedServices()[$name];
 
     for ($iter = 0; $iter < 120; $iter++) {
-        Redis::del($key);
-
         $ids = randomIdSet(random_int(1, 25));
-        foreach ($ids as $id) {
-            $add($id);
-        }
+        seedRankedBounds($key, $add, $ids);
 
         $limit = random_int(1, 30);
         // The services treat a falsy cursor as "no cursor" and short-circuit.
@@ -133,20 +152,11 @@ it('keeps getRankedMaxId below the cursor and capped at limit across random inpu
 })->with(['home', 'public', 'network']);
 
 it('keeps getRankedMinId above the cursor and capped at limit across random inputs', function (string $name) {
-    [$add, $maxId, $minId] = rankedServices()[$name];
-    $key = [
-        'home' => HomeTimelineService::CACHE_KEY.RANKED_BOUNDS_HOME_PID,
-        'public' => PublicTimelineService::CACHE_KEY,
-        'network' => NetworkTimelineService::CACHE_KEY,
-    ][$name];
+    [$key, $add, , $minId] = rankedServices()[$name];
 
     for ($iter = 0; $iter < 120; $iter++) {
-        Redis::del($key);
-
         $ids = randomIdSet(random_int(1, 25));
-        foreach ($ids as $id) {
-            $add($id);
-        }
+        seedRankedBounds($key, $add, $ids);
 
         $limit = random_int(1, 30);
         $cursor = rankedBoundsCursor($ids);

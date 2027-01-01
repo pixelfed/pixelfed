@@ -5,7 +5,7 @@ import GifLoop from '@/components/GifLoop.vue'
 import VideoStill from '@/components/VideoStill.vue'
 import { useGroupMedia } from '@/composables/useGroups'
 import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
-import { groupPostRoute } from '@/utils/groups'
+import { groupPostRoute, isClip } from '@/utils/groups'
 import { isGif, needsFrame } from '@/utils/media'
 
 const props = defineProps<{
@@ -68,6 +68,14 @@ useInfiniteScroll(sentinel, () => {
         >
           <AppIcon name="images-outline" :size="16" />
           <span class="sr-only">{{ post.media_attachments.length }} photos</span>
+        </span>
+        <span
+          v-else-if="isClip(post.media_attachments[0])"
+          class="absolute top-2 right-2 flex size-7 items-center justify-center rounded-lg bg-black/45 text-white"
+          data-group-video
+        >
+          <AppIcon name="play" :size="14" />
+          <span class="sr-only">Video</span>
         </span>
       </RouterLink>
     </div>

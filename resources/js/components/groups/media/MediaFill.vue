@@ -5,9 +5,10 @@ import GifLoop from '@/components/GifLoop.vue'
 import KlipyMark from '@/components/KlipyMark.vue'
 import VideoStill from '@/components/VideoStill.vue'
 import { useGifPlayback } from '@/composables/useGifPlayback'
+import { formatClock } from '@/lib/videoTools'
 import type { MediaAttachment } from '@/types/pixelfed'
 import { fallBack, isKlipy, klipyFallback } from '@/utils/klipy'
-import { isGif, markLoaded, needsFrame } from '@/utils/media'
+import { isGif, isVideo, markLoaded, needsFrame } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -25,17 +26,22 @@ const playback = useGifPlayback()
 const hovered = ref(false)
 
 const gif = computed(() => isGif(props.item))
+const clip = computed(() => isVideo(props.item) && !gif.value)
 const klipy = computed(() => isKlipy(props.item))
 const fallback = computed(() => klipyFallback(props.item))
 const referrer = computed(() => (klipy.value ? 'no-referrer' : undefined))
 const src = computed(() =>
-  gif.value
+  gif.value || clip.value
     ? props.item.preview_url || props.item.url
     : props.large
       ? props.item.url || props.item.preview_url
       : props.item.preview_url || props.item.url,
 )
 const still = computed(() => (needsFrame(props.item) ? props.item.url : null))
+const length = computed(() => {
+  const seconds = Number(props.item.meta?.original?.duration)
+  return clip.value && Number.isFinite(seconds) && seconds > 0 ? formatClock(seconds) : ''
+})
 const badge = computed(() => gif.value && !playback.autoplay.value && !(hovered.value && playback.hover.value))
 </script>
 
@@ -107,6 +113,19 @@ const badge = computed(() => gif.value && !playback.autoplay.value && !(hovered.
         GIF
       </span>
     </template>
+  </span>
+  <span v-if="clip" aria-hidden="true" class="@container pointer-events-none absolute inset-0" data-group-video>
+    <span
+      class="absolute top-1/2 left-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md @min-[150px]:size-[52px]"
+    >
+      <AppIcon name="play" :size="18" class="ml-0.5" />
+    </span>
+    <span
+      v-if="length"
+      class="absolute bottom-2 left-2 hidden h-[18px] items-center rounded-[5px] bg-black/60 px-1.5 text-[11px] font-semibold text-white @min-[150px]:flex"
+    >
+      {{ length }}
+    </span>
   </span>
   <KlipyMark v-if="klipy" />
 </template>

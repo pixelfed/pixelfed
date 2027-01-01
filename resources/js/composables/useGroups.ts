@@ -902,6 +902,10 @@ export function useUpdateGroupPost() {
         type: updated.type,
         title: updated.title ?? null,
         content_text: updated.content_text,
+        content_html: updated.content_html ?? null,
+        emojis: updated.emojis,
+        language: updated.language ?? null,
+        link: updated.link ?? null,
         media_attachments: updated.media_attachments,
         sensitive: updated.sensitive,
         spoiler_text: updated.spoiler_text,
@@ -925,6 +929,8 @@ export function useUpdateGroupComment(groupId: MaybeRefOrGetter<string>) {
       const gid = toValue(groupId)
       patchComment(queryClient, gid, comment, {
         content_text: updated.content_text,
+        content_html: updated.content_html ?? null,
+        emojis: updated.emojis,
         sensitive: updated.sensitive,
         spoiler_text: updated.spoiler_text,
         media_attachments: updated.media_attachments,

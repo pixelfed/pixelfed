@@ -103,6 +103,7 @@ class GroupImageBackfillPipeline implements ShouldQueue
         $media = GroupMedia::query()
             ->where('local_user', false)
             ->where('is_cached', false)
+            ->where(fn ($q) => $q->whereNull('mime')->orWhere('mime', 'not like', 'video/%'))
             ->whereIn('group_id', $this->scope())
             ->where('id', '>', $this->after)
             ->when(GroupImageCopyService::keepDays() > 0, fn ($q) => $q->where('created_at', '>=', now()->subDays(GroupImageCopyService::keepDays())))

@@ -6,7 +6,7 @@ import EmojiText from '@/components/EmojiText.vue'
 import GroupPostCard from '@/components/groups/GroupPostCard.vue'
 import { useGroupPinned } from '@/composables/useGroups'
 import type { Group, GroupPost } from '@/types/groups'
-import { groupPostRoute } from '@/utils/groups'
+import { groupPostRoute, mediaNoun, mediaThumb } from '@/utils/groups'
 
 const props = withDefaults(
   defineProps<{
@@ -37,7 +37,7 @@ function headline(post: GroupPost): string {
   if (post.title) {
     return post.title
   }
-  return lines(post)[0] ?? (post.media_attachments.length > 1 ? 'Photos' : 'Photo')
+  return lines(post)[0] ?? mediaNoun(post.media_attachments)
 }
 
 function excerpt(post: GroupPost): string {
@@ -45,8 +45,7 @@ function excerpt(post: GroupPost): string {
 }
 
 function thumb(post: GroupPost): string | null {
-  const media = post.media_attachments[0]
-  return media ? media.preview_url || media.url : null
+  return mediaThumb(post.media_attachments[0])
 }
 </script>
 

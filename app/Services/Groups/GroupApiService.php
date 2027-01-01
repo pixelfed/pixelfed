@@ -412,7 +412,13 @@ class GroupApiService
             'sensitive' => (bool) ($status['sensitive'] ?? false),
             'spoiler_text' => $status['spoiler_text'] ?? '',
             'language' => is_string($status['language'] ?? null) ? $status['language'] : null,
-            'media_attachments' => $status['media_attachments'] ?? [],
+            'media_attachments' => GroupCameraService::apply(
+                is_array($status['media_attachments'] ?? null) ? $status['media_attachments'] : [],
+                $status['id'],
+                $account['id'] ?? null,
+                $remote === null,
+                $pid
+            ),
             'favourites_count' => (int) ($status['favourites_count'] ?? 0),
             'favourited' => $liked,
             'reply_count' => (int) ($status['reply_count'] ?? 0),

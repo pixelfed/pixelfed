@@ -18,17 +18,29 @@ function imageProcessorFor(string $driver, bool $resize = true, ?Closure $optimi
 
 function imageProcessorJpeg(int $width, int $height): string
 {
+    static $images = [];
+
+    if (isset($images[$width][$height])) {
+        return $images[$width][$height];
+    }
+
     $im = imagecreatetruecolor($width, $height);
     imagefilledrectangle($im, 0, 0, $width - 1, $height - 1, imagecolorallocate($im, 51, 102, 204));
     imagefilledrectangle($im, 0, 0, intdiv($width, 4), intdiv($height, 4), imagecolorallocate($im, 220, 30, 30));
     ob_start();
     imagejpeg($im, null, 90);
 
-    return ob_get_clean();
+    return $images[$width][$height] = ob_get_clean();
 }
 
 function imageProcessorPng(int $width, int $height): string
 {
+    static $images = [];
+
+    if (isset($images[$width][$height])) {
+        return $images[$width][$height];
+    }
+
     $im = imagecreatetruecolor($width, $height);
     imagesavealpha($im, true);
     imagealphablending($im, false);
@@ -37,7 +49,7 @@ function imageProcessorPng(int $width, int $height): string
     ob_start();
     imagepng($im);
 
-    return ob_get_clean();
+    return $images[$width][$height] = ob_get_clean();
 }
 
 function imageProcessorExifJpeg(string $jpeg): string

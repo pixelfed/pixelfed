@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import Avatar from '@/components/Avatar.vue'
+import CameraInline from '@/components/camera/CameraInline.vue'
 import EmojiText from '@/components/EmojiText.vue'
 import GroupAvatar from '@/components/groups/GroupAvatar.vue'
 import GroupEditedLabel from '@/components/groups/GroupEditedLabel.vue'
@@ -12,14 +13,17 @@ import GroupPostMedia from '@/components/groups/GroupPostMedia.vue'
 import GroupPostMenu from '@/components/groups/GroupPostMenu.vue'
 import RichText from '@/components/RichText.vue'
 import TranslateLine from '@/components/TranslateLine.vue'
+import { useCameraView } from '@/composables/useCameraView'
 import { useGroupPostLike } from '@/composables/useGroups'
 import { useSession } from '@/composables/useSession'
 import { useTranslatable } from '@/composables/useTranslation'
 import { requireSignIn } from '@/lib/auth'
 import { appConfig } from '@/lib/config'
 import type { GroupMediaLayout, GroupPost } from '@/types/groups'
+import { hasCamera } from '@/utils/camera'
 import { formatCount, pluralize, timeAgo } from '@/utils/format'
 import { groupPostRoute, groupPostUrl, groupRoute, groupTopicRoute } from '@/utils/groups'
+import { isVideo } from '@/utils/media'
 
 const props = withDefaults(
   defineProps<{
@@ -55,6 +59,13 @@ const authorName = computed(() => (props.post.remote ? props.post.account.userna
 const linkLabel = computed(() => props.post.link?.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '') ?? '')
 const tagRoute = (name: string) => groupTopicRoute(props.post.group_id, name)
 const { user } = useSession()
+const { style: cameraStyle } = useCameraView()
+const camera = computed(() => {
+  if (cameraStyle.value !== 'inline') {
+    return null
+  }
+  return props.post.media_attachments.find((item) => !isVideo(item) && hasCamera(item.camera))?.camera ?? null
+})
 const tr = useTranslatable(() => ({
   kind: 'group',
   id: props.post.id,
@@ -219,6 +230,7 @@ const commentAction = computed(() => [actionBase, props.post.comments_disabled ?
     </div>
 
     <GroupPostMedia v-else-if="post.media_attachments.length" :post="post" :layout="layout" :detail="detail" />
+    <CameraInline v-if="camera && !(post.sensitive && !revealed)" :camera="camera" data-group-camera />
 
     <a
       v-if="post.link"
