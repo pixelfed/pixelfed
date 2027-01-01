@@ -139,13 +139,11 @@ class CollectionSearchService
      */
     protected static function present(Collection $collection, int $viewerId, ?int $count, bool $requireCover = true): ?array
     {
-        $item = CollectionService::toApi($collection, $viewerId, $count);
+        $item = CollectionService::toApi($collection, $viewerId, $count, self::PREVIEWS);
 
         if (! $item || ($requireCover && (! $item['thumbnail'] || $item['post_count'] < 1))) {
             return null;
         }
-
-        $item['previews'] = CollectionService::covers($collection, self::PREVIEWS);
 
         return $item;
     }

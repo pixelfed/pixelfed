@@ -101,7 +101,7 @@ class CollectionService
         return $count;
     }
 
-    public static function getCollection($id)
+    public static function getCollection($id, ?int $viewerId = null)
     {
         $collection = Cache::remember(self::CACHE_KEY.'get:'.$id, 86400, function () use ($id) {
             $collection = Collection::find($id);
@@ -133,7 +133,7 @@ class CollectionService
             }
             $collection['avatar'] = $account['avatar'];
             $collection['username'] = $account['username'];
-            $collection['thumb'] = self::getThumb($id, (int) $collection['pid']);
+            $collection['thumb'] = self::getThumb($id, (int) $collection['pid'], $viewerId);
             $collection['post_count'] = self::count($id);
         }
 
@@ -152,12 +152,13 @@ class CollectionService
             'visibility' => $collection->visibility,
             'title' => $collection->title,
             'description' => $collection->description,
-            'thumb' => self::getThumb($id, (int) $collection->profile_id),
+            'thumb' => url('/storage/no-preview.png'),
             'url' => $collection->url(),
             'updated_at' => $collection->updated_at,
             'published_at' => $collection->published_at,
         ];
         Cache::put(self::CACHE_KEY.'get:'.$id, $res, 86400);
+        $res['thumb'] = self::getThumb($id, (int) $collection->profile_id, (int) $collection->profile_id);
         $res['avatar'] = $account['avatar'];
         $res['username'] = $account['username'];
         $res['post_count'] = self::count($id);
@@ -171,22 +172,16 @@ class CollectionService
         Cache::forget(self::CACHE_KEY.'get:'.$id);
     }
 
-    public static function getThumb($id, int $ownerId)
+    public static function getThumb($id, int $ownerId, ?int $viewerId = null)
     {
         $item = self::getItems($id, 0, 1);
         if (! $item) {
             return url('/storage/no-preview.png');
         }
         $status = StatusService::get($item[0]);
-        if (! $status || ((int) $status['account']['id'] !== $ownerId && StatusService::behindPrivateAccount($status, 0))) {
-            return url('/storage/no-preview.png');
-        }
+        $visible = self::filterVisible([$status], $ownerId, $viewerId, forCover: true);
 
-        if (! isset($status['media_attachments']) || empty($status['media_attachments'])) {
-            return url('/storage/no-preview.png');
-        }
-
-        return $status['media_attachments'][0]['url'];
+        return $visible[0]['media_attachments'][0]['url'] ?? url('/storage/no-preview.png');
     }
 
     public static function maxItems(): int
@@ -592,9 +587,10 @@ class CollectionService
         };
     }
 
-    public static function filterVisible(iterable $statuses, int $ownerId, ?int $viewerId = null): array
+    public static function filterVisible(iterable $statuses, int $ownerId, ?int $viewerId = null, bool $forCover = false): array
     {
         $authorAllowed = [];
+        $hiddenAuthors = [];
         $viewerFilters = $viewerId ? array_map('intval', UserFilterService::filters($viewerId)) : [];
         $viewerDomains = $viewerId ? self::domainBlocks($viewerId) : [];
 
@@ -605,7 +601,7 @@ class CollectionService
                 continue;
             }
 
-            if ($viewerId === null && (LocalOnlyService::status($status) || SensitiveProfileService::has($status['account']['id']))) {
+            if (($forCover || $viewerId === null) && (LocalOnlyService::status($status) || SensitiveProfileService::has($status['account']['id']))) {
                 continue;
             }
 
@@ -631,12 +627,14 @@ class CollectionService
                 }
             }
 
-            if (($viewerId || $authorId !== $ownerId) && StatusService::behindPrivateAccount($status, (int) $viewerId)) {
+            $privacyViewerId = $forCover && $authorId !== $ownerId ? 0 : (int) $viewerId;
+            if (($viewerId || $authorId !== $ownerId) && StatusService::behindPrivateAccount($status, $privacyViewerId)) {
                 continue;
             }
 
             if ($viewerId && $viewerId !== $authorId) {
-                if (in_array($authorId, $viewerFilters, true) || self::blocks($authorId, $viewerId)) {
+                $hiddenAuthors[$authorId] ??= in_array($authorId, $viewerFilters, true) || self::blocks($authorId, $viewerId);
+                if ($hiddenAuthors[$authorId]) {
                     continue;
                 }
 
@@ -653,7 +651,7 @@ class CollectionService
         return $res;
     }
 
-    public static function toApi(Collection $collection, ?int $viewerId = null, ?int $postCount = null): ?array
+    public static function toApi(Collection $collection, ?int $viewerId = null, ?int $postCount = null, int $previewCount = 0): ?array
     {
         $account = AccountService::get($collection->profile_id, true);
 
@@ -662,6 +660,7 @@ class CollectionService
         }
 
         $isOwner = $viewerId !== null && $viewerId === (int) $collection->profile_id;
+        $covers = self::covers($collection, max(1, $previewCount), $viewerId);
 
         return [
             'id' => (string) $collection->id,
@@ -672,7 +671,8 @@ class CollectionService
             'sensitive' => (bool) $collection->is_nsfw,
             'post_count' => $postCount ?? CollectionItem::whereCollectionId($collection->id)->count(),
             'max_posts' => self::maxItems(),
-            'thumbnail' => self::thumbnail($collection),
+            'thumbnail' => $covers[0] ?? null,
+            ...($previewCount > 0 ? ['previews' => $covers] : []),
             'url' => $collection->url(),
             'remote' => $collection->uri !== null,
             'remote_url' => $collection->uri !== null ? (self::httpsUrl($collection->remote_url) ?? self::httpsUrl($collection->uri)) : null,
@@ -707,15 +707,15 @@ class CollectionService
             ->all();
     }
 
-    public static function thumbnail(Collection $collection): ?array
+    public static function thumbnail(Collection $collection, ?int $viewerId = null): ?array
     {
-        return self::covers($collection, 1)[0] ?? null;
+        return self::covers($collection, 1, $viewerId)[0] ?? null;
     }
 
     /**
      * @return list<array{status_id: string, type: string|null, url: string|null, preview_url: string|null, blurhash: string|null, focus: array{x: float, y: float}|null, sensitive: bool}>
      */
-    public static function covers(Collection $collection, int $count): array
+    public static function covers(Collection $collection, int $count, ?int $viewerId = null): array
     {
         $direction = self::normalizeSort($collection->sort) === Collection::SORT_RECENT ? 'desc' : 'asc';
 
@@ -725,6 +725,8 @@ class CollectionService
             ->limit(max(10, $count * 3))
             ->pluck('object_id')
             ->map(fn ($id) => StatusService::get($id, false));
+
+        $visible = self::filterVisible($statuses, (int) $collection->profile_id, $viewerId, forCover: true);
 
         return array_values(array_map(function (array $status) {
             $media = $status['media_attachments'][0];
@@ -738,7 +740,7 @@ class CollectionService
                 'focus' => FocalPoint::fromPayload($media),
                 'sensitive' => ! empty($status['sensitive']),
             ];
-        }, array_slice(self::filterVisible($statuses, (int) $collection->profile_id), 0, $count)));
+        }, array_slice($visible, 0, $count)));
     }
 
     /**
@@ -763,13 +765,12 @@ class CollectionService
 
         foreach ($ids as $id) {
             $collection = $collections->get($id);
-            $item = $collection ? self::toApi($collection, $viewerId) : null;
+            $item = $collection ? self::toApi($collection, $viewerId, previewCount: 4) : null;
 
             if (! $item || ! $item['thumbnail'] || $item['post_count'] < 1) {
                 continue;
             }
 
-            $item['previews'] = self::covers($collection, 4);
             $res[] = $item;
         }
 

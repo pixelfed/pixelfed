@@ -180,7 +180,7 @@ class CollectionController extends Controller
     public function getCollection(Request $request, $id)
     {
         $user = $request->user();
-        $collection = CollectionService::getCollection($id);
+        $collection = CollectionService::getCollection($id, $user?->profile_id);
 
         if (! $collection) {
             return response()->json([], 404);
@@ -194,7 +194,7 @@ class CollectionController extends Controller
     public function getItems(Request $request, int $id)
     {
         $user = $request->user();
-        $collection = CollectionService::getCollection($id);
+        $collection = CollectionService::getCollection($id, $user?->profile_id);
 
         if (! $collection) {
             return response()->json([], 404);
@@ -264,9 +264,7 @@ class CollectionController extends Controller
             })
             ->orderByDesc('id')
             ->paginate(9)
-            ->map(function ($collection) {
-                return CollectionService::getCollection($collection->id);
-            });
+            ->map(fn ($collection) => CollectionService::getCollection($collection->id, $pid));
     }
 
     public function deleteId(Request $request): int
@@ -328,12 +326,15 @@ class CollectionController extends Controller
         return Collection::whereProfileId($pid)
             ->orderByDesc('id')
             ->paginate(9)
-            ->map(function ($collection) {
-                $c = CollectionService::getCollection($collection->id);
-                $c['items'] = collect(CollectionService::getItems($collection->id))
-                    ->map(function ($id) {
-                        return StatusService::get($id, false);
-                    })->filter()->values();
+            ->map(function ($collection) use ($pid) {
+                $c = CollectionService::getCollection($collection->id, $pid);
+                if (! $c) {
+                    return null;
+                }
+
+                $statuses = collect(CollectionService::getItems($collection->id))
+                    ->map(fn ($id) => StatusService::get($id, false));
+                $c['items'] = CollectionService::filterVisible($statuses, $pid, $pid);
 
                 return $c;
             })
