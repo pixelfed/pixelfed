@@ -1409,6 +1409,9 @@ class ApiV1Controller extends Controller
                 RelationshipService::refresh($target->id, $user->profile_id);
                 if ($target->domain) {
                     UnfollowPipeline::dispatch($user->profile_id, $target->id)->onQueue('high');
+                    if ($remote === true && config('federation.activitypub.remoteFollow') == true) {
+                        (new FollowerController)->sendUndoFollow($user->profile, $target);
+                    }
                 }
             }
             $res = (new RelationshipTransformer)->transform($target);
@@ -1899,8 +1902,10 @@ class ApiV1Controller extends Controller
 
         AccountService::setLastActive($user->id);
 
-        if (intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)
-            && ! GatedConversationService::isAdmittedComment($id)) {
+        if (
+            intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)
+            && ! GatedConversationService::isAdmittedComment($id)
+        ) {
             abort_if(StatusService::behindPrivateAccount($status, (int) $user->profile_id), 404);
 
             if ($status['visibility'] == 'private') {
@@ -2019,8 +2024,10 @@ class ApiV1Controller extends Controller
 
         AccountService::setLastActive($user->id);
 
-        if (intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)
-            && ! GatedConversationService::isAdmittedComment($id)) {
+        if (
+            intval($spid) !== intval($user->profile_id) && ! array_key_exists('circle', $status)
+            && ! GatedConversationService::isAdmittedComment($id)
+        ) {
             if ($status['visibility'] == 'private') {
                 abort_if(! FollowerService::follows($user->profile_id, $spid), 403);
             } else {
