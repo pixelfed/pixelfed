@@ -8,13 +8,15 @@ use Illuminate\Support\Str;
 
 class UserFactory extends Factory
 {
+    private static ?string $defaultPasswordHash = null;
+
     public function definition(): array
     {
         return [
             'name' => fake()->name(),
             'username' => str_replace('.', '', fake()->unique()->userName()),
             'email' => Str::random(8).fake()->unique()->safeEmail(),
-            'password' => Hash::make('password'),
+            'password' => self::$defaultPasswordHash ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'email_verified_at' => now(),
             'last_active_at' => now(),
