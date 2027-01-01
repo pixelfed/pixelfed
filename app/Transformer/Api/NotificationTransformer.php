@@ -114,7 +114,7 @@ class NotificationTransformer
                     'remote' => $collection->uri !== null,
                     'domain' => $collection->uri !== null ? parse_url($collection->uri, PHP_URL_HOST) : null,
                     'sensitive' => (bool) $collection->is_nsfw,
-                    'previews' => CollectionService::covers($collection, 4),
+                    'previews' => CollectionService::covers($collection, 4, (int) $n->profile_id),
                 ];
             }
         }

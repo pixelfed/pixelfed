@@ -5,14 +5,23 @@ use App\Models\CollectionItem;
 use App\Models\CollectionItemRemoval;
 use App\Models\Follower;
 use App\Models\Media;
+use App\Models\Notification;
 use App\Models\Profile;
 use App\Models\Status;
 use App\Models\User;
+use App\Models\UserDomainBlock;
 use App\Models\UserFilter;
 use App\Models\UserSetting;
+use App\Services\AccountService;
+use App\Services\CollectionSearchService;
 use App\Services\CollectionService;
+use App\Services\DirectMessageLinkService;
+use App\Services\NotificationService;
+use App\Services\SensitiveProfileService;
+use App\Services\UserFilterService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Redis;
 use Laravel\Passport\Passport;
 
@@ -46,8 +55,8 @@ function v12Post(int $profileId, string $scope = 'public', string $type = 'photo
         'status_id' => $status->id,
         'profile_id' => $profileId,
         'user_id' => $profile->user_id,
-        'media_path' => 'public/m/_v2/'.$profileId.'/'.$status->id.'.jpg',
-        'mime' => 'image/jpeg',
+        'media_path' => 'public/m/_v2/'.$profileId.'/'.$status->id.($type === 'video' ? '.mp4' : '.jpg'),
+        'mime' => $type === 'video' ? 'video/mp4' : 'image/jpeg',
         'order' => 1,
     ]);
 
@@ -464,6 +473,151 @@ describe('the author\'s side', function () {
         $this->putJson('/api/v1.2/collections/settings', ['can_collect' => 'nope'])->assertStatus(422);
 
         expect(CollectionService::collectPolicy($user->profile_id))->toBe('followers');
+    });
+});
+
+describe('collection covers', function () {
+    it('skips a filtered video before selecting the thumbnail and previews', function (string $filter) {
+        $owner = v12User();
+        $viewer = v12User();
+        $author = v12User();
+        $collection = v12Collection($owner);
+        $video = v12Post($author->profile_id, type: 'video');
+        $photo = v12Post($owner->profile_id);
+        CollectionService::addStatus($collection, $video, $owner->profile);
+        CollectionService::addStatus($collection, $photo, $owner->profile);
+
+        match ($filter) {
+            'blocked' => v12Block($viewer, $author),
+            'blocked by' => v12Block($author, $viewer),
+            'muted' => UserFilterService::mute($viewer->profile_id, $author->profile_id),
+        };
+
+        Passport::actingAs($viewer, ['read']);
+        $this->getJson("/api/v1.2/collections/{$collection->id}")
+            ->assertOk()
+            ->assertJsonPath('thumbnail.status_id', (string) $photo->id);
+        $this->getJson("/api/v1.2/accounts/{$owner->profile_id}/collections")
+            ->assertOk()
+            ->assertJsonPath('data.0.thumbnail.status_id', (string) $photo->id);
+
+        $pinned = CollectionService::pinnedFor($owner->profile_id, [(string) $collection->id], $viewer->profile_id);
+        $search = CollectionSearchService::search($collection->title, $viewer->profile_id);
+        $card = app(DirectMessageLinkService::class)->card([
+            'type' => 'collection', 'id' => (string) $collection->id, 'url' => $collection->url(),
+        ], $viewer);
+
+        foreach ([$pinned[0], $search[0], $card['data']] as $result) {
+            expect($result['thumbnail']['status_id'])->toBe((string) $photo->id)
+                ->and(array_column($result['previews'], 'status_id'))->toBe([(string) $photo->id]);
+        }
+
+        expect(CollectionService::thumbnail($collection)['status_id'])->toBe((string) $video->id)
+            ->and(CollectionService::toApi($collection, $owner->profile_id)['thumbnail']['status_id'])->toBe((string) $video->id);
+    })->with(['blocked', 'blocked by', 'muted']);
+
+    it('omits covers and previews when all posts are from a blocked domain', function () {
+        $owner = v12User();
+        $viewer = v12User();
+        $remote = Profile::factory()->remote()->create([
+            'domain' => 'remote.example',
+            'username' => '@photo@remote.example',
+            'remote_url' => 'https://remote.example/users/photo',
+            'last_fetched_at' => now(),
+        ]);
+        $collection = v12Collection($owner);
+        $post = v12Post($remote->id);
+        $post->update(['local' => false, 'uri' => $remote->remote_url.'/statuses/'.$post->id]);
+        CollectionItem::create([
+            'collection_id' => $collection->id,
+            'object_type' => Status::class,
+            'object_id' => $post->id,
+            'order' => 0,
+        ]);
+        UserDomainBlock::create(['profile_id' => $viewer->profile_id, 'domain' => 'remote.example']);
+
+        expect(CollectionService::thumbnail($collection)['status_id'])->toBe((string) $post->id)
+            ->and(CollectionService::thumbnail($collection, $viewer->profile_id))->toBeNull()
+            ->and(CollectionService::covers($collection, 4, $viewer->profile_id))->toBe([])
+            ->and(CollectionService::pinnedFor($owner->profile_id, [(string) $collection->id], $viewer->profile_id))->toBe([]);
+    });
+
+    it('retains public preview restrictions for signed-in viewers', function () {
+        $owner = v12User();
+        $viewer = v12User();
+        $sensitive = v12User();
+        $locked = v12User();
+        $collection = v12Collection($owner);
+        $local = v12Post($owner->profile_id);
+        $local->update(['local_only' => true]);
+        SensitiveProfileService::set($sensitive->profile, ['other'], null, $owner->profile_id);
+        $locked->profile->update(['is_private' => true]);
+        AccountService::del($locked->profile_id);
+        Follower::create(['profile_id' => $viewer->profile_id, 'following_id' => $locked->profile_id, 'local_profile' => true]);
+
+        foreach ([$local, v12Post($sensitive->profile_id), v12Post($locked->profile_id)] as $post) {
+            CollectionService::addStatus($collection, $post, $owner->profile);
+        }
+
+        expect(CollectionService::covers($collection, 4))->toBe([])
+            ->and(CollectionService::covers($collection, 4, $viewer->profile_id))->toBe([]);
+    });
+
+    it('refreshes cached notification previews after the recipient blocks an author', function () {
+        $owner = v12User();
+        $viewer = v12User();
+        $author = v12User();
+        $collection = v12Collection($owner);
+        $video = v12Post($author->profile_id, type: 'video');
+        $photo = v12Post($viewer->profile_id);
+        CollectionService::addStatus($collection, $video, $owner->profile);
+        CollectionService::addStatus($collection, $photo, $owner->profile);
+        $notification = Notification::whereProfileId($viewer->profile_id)->whereAction('collection')->firstOrFail();
+        $cached = NotificationService::getNotification($notification->id, $viewer->profile_id);
+        expect($cached['collection']['previews'][0]['status_id'])->toBe((string) $video->id);
+
+        v12Block($viewer, $author);
+        Cache::put(NotificationService::ITEM_KEY.$notification->id, $cached, 600);
+        $fresh = NotificationService::getNotification($notification->id, $viewer->profile_id);
+
+        expect(array_column($fresh['collection']['previews'], 'status_id'))->toBe([(string) $photo->id]);
+    });
+
+    it('keeps the legacy thumbnail specific to the viewer', function () {
+        $owner = v12User();
+        $author = v12User();
+        $viewer = v12User();
+        $collection = v12Collection($owner);
+        $post = v12Post($author->profile_id);
+        CollectionService::addStatus($collection, $post, $owner->profile);
+        v12Block($viewer, $author);
+        Passport::actingAs($viewer, ['read']);
+
+        $this->getJson("/api/pixelfed/v1/collections/view/{$collection->id}")
+            ->assertOk()
+            ->assertJsonPath('thumb', url('/storage/no-preview.png'));
+        $this->getJson("/api/pixelfed/v1/collections/accounts/{$owner->profile_id}")
+            ->assertOk()
+            ->assertJsonPath('0.thumb', url('/storage/no-preview.png'));
+        expect(CollectionService::getCollection($collection->id)['thumb'])->toBe(CollectionService::thumbnail($collection)['url']);
+    });
+
+    it('filters embedded items along with the legacy cover when the owner mutes an author', function () {
+        $owner = v12User();
+        $author = v12User();
+        $collection = v12Collection($owner);
+        $video = v12Post($author->profile_id, type: 'video');
+        $photo = v12Post($owner->profile_id);
+        CollectionService::addStatus($collection, $video, $owner->profile);
+        CollectionService::addStatus($collection, $photo, $owner->profile);
+        UserFilterService::mute($owner->profile_id, $author->profile_id);
+        Passport::actingAs($owner, ['read']);
+
+        $this->getJson('/api/pixelfed/v1/collections/self')
+            ->assertOk()
+            ->assertJsonPath('0.thumb', url('/storage/no-preview.png'))
+            ->assertJsonCount(1, '0.items')
+            ->assertJsonPath('0.items.0.id', (string) $photo->id);
     });
 });
 

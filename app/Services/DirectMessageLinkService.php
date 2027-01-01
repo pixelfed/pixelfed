@@ -247,15 +247,7 @@ class DirectMessageLinkService
             return null;
         }
 
-        $item = CollectionService::toApi($collection, (int) $viewer->profile_id);
-
-        if (! $item) {
-            return null;
-        }
-
-        $item['previews'] = CollectionService::covers($collection, 4);
-
-        return $item;
+        return CollectionService::toApi($collection, (int) $viewer->profile_id, previewCount: 4);
     }
 
     /**

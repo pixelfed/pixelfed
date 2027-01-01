@@ -581,6 +581,11 @@ class NotificationService
         return self::getNotifications([$id], $profileId)[(int) $id] ?? null;
     }
 
+    private static function cacheable(array $item): bool
+    {
+        return empty($item['_gated']) && ($item['type'] ?? null) !== CollectionNotificationService::ACTION;
+    }
+
     /**
      * Fetch many transformed notifications in as few round trips as possible.
      *
@@ -621,7 +626,7 @@ class NotificationService
 
             $item = $cached[$itemKeys[$nid]] ?? null;
 
-            if ($item) {
+            if ($item && self::cacheable($item)) {
                 $items[$nid] = $item;
             } else {
                 $cold[] = $nid;
@@ -635,7 +640,7 @@ class NotificationService
             foreach ($cold as $nid) {
                 if (isset($built[$nid])) {
                     $items[$nid] = $built[$nid];
-                    if (empty($built[$nid]['_gated'])) {
+                    if (self::cacheable($built[$nid])) {
                         $putMany[self::ITEM_KEY.$nid] = $built[$nid];
                     }
                     unset($items[$nid]['_gated']);
@@ -766,7 +771,9 @@ class NotificationService
         }
 
         Cache::forget(self::MISS_KEY.$notification->id);
-        Cache::put(self::ITEM_KEY.$notification->id, $item, self::ITEM_CACHE_TTL);
+        if (self::cacheable($item)) {
+            Cache::put(self::ITEM_KEY.$notification->id, $item, self::ITEM_CACHE_TTL);
+        }
 
         return $item;
     }
