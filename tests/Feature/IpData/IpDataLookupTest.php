@@ -14,17 +14,9 @@ beforeEach(function () {
     Cache::flush();
 });
 
-function ipdLookupCsv(string $contents): string
-{
-    $path = tempnam(sys_get_temp_dir(), 'ipd').'.csv';
-    file_put_contents($path, $contents);
-
-    return $path;
-}
-
 function ipdLookupImport(string $contents): IpDataset
 {
-    $dataset = IpDataImportService::stageLocal(ipdLookupCsv($contents), dispatch: false);
+    $dataset = IpDataImportService::stageLocal(ipdImportFile($contents), dispatch: false);
 
     while (! IpDataImportService::importSlice($dataset)) {
     }

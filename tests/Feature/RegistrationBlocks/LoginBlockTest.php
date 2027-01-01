@@ -97,8 +97,7 @@ it('only lets ip, asn and country blocks stop sign ins', function () {
 
 it('stops sign ins by asn using the ip data', function () {
     Queue::fake();
-    $path = tempnam(sys_get_temp_dir(), 'lb').'.csv';
-    file_put_contents($path, "network,asn,country_code,name,org,domain\n203.0.112.0/20,14061,US,DIGITALOCEAN-ASN,\"DigitalOcean, LLC\",digitalocean.com\n");
+    $path = ipdImportFile("network,asn,country_code,name,org,domain\n203.0.112.0/20,14061,US,DIGITALOCEAN-ASN,\"DigitalOcean, LLC\",digitalocean.com\n");
     $dataset = IpDataImportService::stageLocal($path, dispatch: false);
     while (! IpDataImportService::importSlice($dataset)) {
     }
