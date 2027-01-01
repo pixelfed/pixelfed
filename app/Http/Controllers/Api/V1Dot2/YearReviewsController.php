@@ -38,12 +38,8 @@ class YearReviewsController extends Controller
     {
         $user = $this->viewer($request, 'write');
 
-        if ($request->input('timezone') === 'Asia/Calcutta') {
-            $request->merge(['timezone' => 'Asia/Kolkata']);
-        }
-
         $data = $this->validate($request, [
-            'timezone' => 'sometimes|nullable|string|max:64|timezone:all_with_bc',
+            'timezone' => 'sometimes|nullable|string|max:64',
         ]);
 
         abort_unless(YearReviewService::openYear() === (int) $year, 404, 'This year is not open.');

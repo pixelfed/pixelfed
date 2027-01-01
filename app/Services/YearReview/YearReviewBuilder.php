@@ -120,6 +120,7 @@ class YearReviewBuilder
     private function posts(): Collection
     {
         $app = (string) config('app.timezone', 'UTC');
+        $zone = $this->review->timezone;
 
         return AccountStatService::countedStatuses()
             ->where('profile_id', $this->profileId)
@@ -131,8 +132,8 @@ class YearReviewBuilder
             ->toBase()
             ->selectRaw('/*+ NO_INDEX_MERGE(statuses) */ id, scope, is_nsfw, place_id, likes_count, reply_count, created_at')
             ->get()
-            ->each(function (object $post) use ($app) {
-                $at = Carbon::parse($post->created_at, $app)->setTimezone($this->review->timezone);
+            ->each(function (object $post) use ($app, $zone) {
+                $at = Carbon::parse($post->created_at, $app)->setTimezone($zone);
                 $post->month = $at->month;
                 $post->hour = $at->hour;
             })

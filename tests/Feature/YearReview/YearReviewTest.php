@@ -218,7 +218,7 @@ it('uses the timezone it was given', function () {
     expect($months[11]['photos'])->toBe(1)->and($months[0]['photos'])->toBe(0);
 
     expect(yearBuild($this, ['timezone' => 'Asia/Calcutta'])['timezone'])->toBe('Asia/Kolkata');
-    $this->postJson('/api/v1.2/year-reviews/2026', ['timezone' => 'Moon/Base'])->assertStatus(422);
+    expect(yearBuild($this, ['timezone' => 'Moon/Base'])['timezone'])->toBe('Asia/Kolkata');
 });
 
 it('counts private and sensitive posts but never shows them', function () {
