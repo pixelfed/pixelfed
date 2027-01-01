@@ -24,7 +24,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
-use League\Fractal;
 
 class StatusController extends Controller
 {
@@ -380,10 +379,7 @@ class StatusController extends Controller
         }
 
         $status = Status::findOrFail($id);
-        $object = $status->type === 'poll' ? new Question : new Note;
-        $fractal = new Fractal\Manager;
-        $resource = new Fractal\Resource\Item($status, $object);
-        $data = $fractal->createData($resource)->toArray()['data'];
+        $data = ($status->type === 'poll' ? new Question : new Note)->transform($status);
 
         Cache::put($key, $data, 3600);
 

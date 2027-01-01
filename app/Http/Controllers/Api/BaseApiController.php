@@ -19,20 +19,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class BaseApiController extends Controller
 {
-    protected $fractal;
-
-    public function __construct()
-    {
-        // $this->middleware('auth');
-        $this->fractal = new Fractal\Manager;
-        $this->fractal->setSerializer(new ArraySerializer);
-    }
-
     public function notifications(Request $request): JsonResponse
     {
         abort_if(! $request->user(), 403);
@@ -198,10 +187,6 @@ class BaseApiController extends Controller
             ->orderByDesc('id')
             ->simplePaginate(10);
 
-        $fractal = new Fractal\Manager;
-        $fractal->setSerializer(new ArraySerializer);
-        $resource = new Fractal\Resource\Collection($statuses, new StatusStatelessTransformer);
-
-        return $fractal->createData($resource)->toArray();
+        return array_map((new StatusStatelessTransformer)->transform(...), $statuses->items());
     }
 }

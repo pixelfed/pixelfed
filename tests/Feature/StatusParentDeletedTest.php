@@ -5,7 +5,6 @@ use App\Models\User;
 use App\Transformer\ActivityPub\Verb\Announce;
 use App\Transformer\ActivityPub\Verb\CreateNote;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use League\Fractal;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -75,8 +74,7 @@ it('builds CreateNote for a reply whose parent was deleted without crashing', fu
 
     $parent->forceDelete();
 
-    $fractal = new Fractal\Manager;
-    $data = $fractal->createData(new Fractal\Resource\Item($reply->fresh(), new CreateNote))->toArray()['data'];
+    $data = (new CreateNote)->transform($reply->fresh());
 
     expect($data)->toBeArray();
     expect($data['type'])->toBe('Create');
@@ -94,8 +92,7 @@ it('builds Announce for a boost whose original was deleted without crashing', fu
 
     $original->forceDelete();
 
-    $fractal = new Fractal\Manager;
-    $data = $fractal->createData(new Fractal\Resource\Item($boost->fresh(), new Announce))->toArray()['data'];
+    $data = (new Announce)->transform($boost->fresh());
 
     expect($data)->toBeArray();
     expect($data['type'])->toBe('Announce');

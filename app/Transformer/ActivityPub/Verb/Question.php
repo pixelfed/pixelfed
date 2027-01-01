@@ -9,9 +9,8 @@ use App\Services\PostLanguageService;
 use App\Services\QuoteService;
 use App\Util\Lexer\Autolink;
 use Illuminate\Support\Str;
-use League\Fractal;
 
-class Question extends Fractal\TransformerAbstract
+class Question
 {
     public function transform(Status $status): array
     {

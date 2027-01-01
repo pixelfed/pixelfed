@@ -29,7 +29,6 @@ use App\Services\DirectMessageService;
 use App\Services\Federation\GatedFederationService;
 use App\Services\Federation\OutboxService;
 use App\Services\Federation\StatusFederationGate;
-use App\Services\FractalService;
 use App\Services\GatedConversationService;
 use App\Services\NotificationService;
 use App\Services\QuotePostService;
@@ -153,7 +152,7 @@ class StatusDelete implements ShouldQueue
             }
 
             return [
-                'activity' => FractalService::item($status, new DeleteNote),
+                'activity' => (new DeleteNote)->transform($status),
                 'inboxes' => $inboxes,
             ];
         } catch (\Throwable $e) {

@@ -12,9 +12,8 @@ use App\Services\PostCollectionService;
 use App\Services\ProfileFieldService;
 use App\Services\StarterKitFederationService;
 use App\Util\Media\License;
-use League\Fractal;
 
-class ProfileTransformer extends Fractal\TransformerAbstract
+class ProfileTransformer
 {
     public function transform(Profile $profile): array
     {

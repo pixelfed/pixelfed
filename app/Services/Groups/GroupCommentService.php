@@ -3,7 +3,6 @@
 namespace App\Services\Groups;
 
 use App\Models\GroupComment;
-use App\Services\FractalService;
 use App\Transformer\Api\GroupPostTransformer;
 use Illuminate\Support\Facades\Cache;
 
@@ -25,7 +24,7 @@ class GroupCommentService
                 return null;
             }
 
-            $res = FractalService::item($gp, new GroupPostTransformer);
+            $res = (new GroupPostTransformer)->transform($gp);
 
             $res['pf_type'] = 'group:post:comment';
             $res['url'] = $gp->url();

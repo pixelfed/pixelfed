@@ -728,7 +728,7 @@ class NotificationService
                     && ! GatedConversationService::isAdmittedComment($n->item_id)) {
                     continue;
                 }
-                $built[(int) $n->id] = FractalService::item($n, new NotificationTransformer);
+                $built[(int) $n->id] = (new NotificationTransformer)->transform($n);
                 if ($n->item instanceof Status && GatedConversationService::isGated($n->item)) {
                     $built[(int) $n->id]['_gated'] = true;
                 }
@@ -755,7 +755,7 @@ class NotificationService
     public static function setNotification(Notification $notification)
     {
         try {
-            $item = FractalService::item($notification, new NotificationTransformer);
+            $item = (new NotificationTransformer)->transform($notification);
         } catch (\Throwable $e) {
             Log::warning('NotificationService: failed to transform notification', [
                 'id' => $notification->id,

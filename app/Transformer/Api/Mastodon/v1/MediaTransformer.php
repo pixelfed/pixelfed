@@ -4,9 +4,8 @@ namespace App\Transformer\Api\Mastodon\v1;
 
 use App\Models\Media;
 use App\Services\Media\FocalPoint;
-use League\Fractal;
 
-class MediaTransformer extends Fractal\TransformerAbstract
+class MediaTransformer
 {
     public function transform(Media $media): array
     {

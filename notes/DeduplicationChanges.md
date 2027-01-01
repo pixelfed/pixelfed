@@ -97,16 +97,3 @@ replaces
             $notification->item_type = DirectMessage::class;
             $notification->save();
 ```
-
-# fractal boilerplate for items and collection
-- `$activity = FractalService::item($follow, new AcceptFollow);`
-- `return FractalService::collection($media, new MediaTransformer);`
-
-replaces
-
-```
-            $fractal = new Fractal\Manager;
-            $fractal->setSerializer(new ArraySerializer);
-            $resource = new Fractal\Resource\Item($follow, new AcceptFollow);
-            $activity = $fractal->createData($resource)->toArray();
-```

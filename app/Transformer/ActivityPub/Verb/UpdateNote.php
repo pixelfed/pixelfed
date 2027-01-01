@@ -18,9 +18,8 @@ use App\Util\Lexer\Autolink;
 use App\Util\Media\License;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
-use League\Fractal;
 
-class UpdateNote extends Fractal\TransformerAbstract
+class UpdateNote
 {
     public function __construct(private readonly ?CarbonInterface $updatedAt = null) {}
 

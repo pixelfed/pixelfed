@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1Dot2;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Services\FractalService;
 use App\Services\Klipy\KlipyException;
 use App\Services\Klipy\KlipyMedia;
 use App\Services\Klipy\KlipyService;
@@ -54,7 +53,7 @@ class KlipyController extends Controller
 
         $media = KlipyMedia::create($user, $item, $request->input('description'));
 
-        return $this->json(FractalService::item($media, new MediaTransformer), 201);
+        return $this->json((new MediaTransformer)->transform($media), 201);
     }
 
     protected function viewer(Request $request, string $scope): User

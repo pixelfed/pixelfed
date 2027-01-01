@@ -5,7 +5,6 @@ namespace App\Jobs\StatusPipeline;
 use App\Models\Status;
 use App\Services\ActivityPubFanoutService;
 use App\Services\Federation\GatedFederationService;
-use App\Services\FractalService;
 use App\Services\GatedConversationService;
 use App\Services\Status\StatusAudienceService;
 use App\Transformer\ActivityPub\Verb\CreateNote;
@@ -97,7 +96,7 @@ class StatusActivityPubDeliver implements ShouldQueue
                 break;
         }
 
-        $activity = FractalService::item($status, $activitypubObject);
+        $activity = $activitypubObject->transform($status);
 
         /*
          * FEP-8fcf: followers-only posts rely on the receiving server's copy

@@ -11,14 +11,9 @@ use App\Services\SensitiveProfileService;
 use App\Services\StarterKitConsentService;
 use App\Services\StoryIndexService;
 use Illuminate\Support\Facades\Cache;
-use League\Fractal;
 
-class AccountTransformer extends Fractal\TransformerAbstract
+class AccountTransformer
 {
-    protected $defaultIncludes = [
-        // 'relationship',
-    ];
-
     /**
      * @return mixed[]
      */
@@ -114,10 +109,5 @@ class AccountTransformer extends Fractal\TransformerAbstract
                 'avatar' => $target->avatarUrl(),
             ];
         });
-    }
-
-    protected function includeRelationship(Profile $profile)
-    {
-        return $this->item($profile, new RelationshipTransformer);
     }
 }

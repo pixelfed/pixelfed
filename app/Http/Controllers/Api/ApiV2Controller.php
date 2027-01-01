@@ -31,8 +31,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class ApiV2Controller extends Controller
 {
@@ -347,10 +345,7 @@ class ApiV2Controller extends Controller
         UserStorageService::increaseStorageUsed($user->id, $fileSize);
 
         Cache::forget($limitKey);
-        $fractal = new Fractal\Manager;
-        $fractal->setSerializer(new ArraySerializer);
-        $resource = new Fractal\Resource\Item($media, new MediaTransformer);
-        $res = $fractal->createData($resource)->toArray();
+        $res = (new MediaTransformer)->transform($media);
         $res['preview_url'] = $media->url().'?v='.time();
         $res['url'] = null;
 

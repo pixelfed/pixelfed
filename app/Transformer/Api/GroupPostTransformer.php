@@ -5,9 +5,8 @@ namespace App\Transformer\Api;
 use App\Federation\Handlers\GroupContentHandler;
 use App\Services\AccountService;
 use App\Services\Groups\GroupMediaService;
-use League\Fractal;
 
-class GroupPostTransformer extends Fractal\TransformerAbstract
+class GroupPostTransformer
 {
     public function transform($status): array
     {

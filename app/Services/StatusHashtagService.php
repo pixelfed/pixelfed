@@ -103,6 +103,6 @@ class StatusHashtagService
             return [];
         }
 
-        return FractalService::collection($status->hashtags, new HashtagTransformer);
+        return array_map((new HashtagTransformer)->transform(...), $status->hashtags->all());
     }
 }

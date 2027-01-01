@@ -129,13 +129,9 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Passport\Client;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class ApiV1Controller extends Controller
 {
-    protected $fractal;
-
     const PF_API_ENTITY_KEY = '_pe';
 
     /**
@@ -145,12 +141,6 @@ class ApiV1Controller extends Controller
      * lock's ttl with it.
      */
     const HOME_COLD_BOOT_DEPTH = 100;
-
-    public function __construct()
-    {
-        $this->fractal = new Fractal\Manager;
-        $this->fractal->setSerializer(new ArraySerializer);
-    }
 
     public function json($res, $code = 200, $headers = []): JsonResponse
     {
@@ -1421,8 +1411,7 @@ class ApiV1Controller extends Controller
                     UnfollowPipeline::dispatch($user->profile_id, $target->id)->onQueue('high');
                 }
             }
-            $resource = new Fractal\Resource\Item($target, new RelationshipTransformer);
-            $res = $this->fractal->createData($resource)->toArray();
+            $res = (new RelationshipTransformer)->transform($target);
 
             return $this->json($res);
         }
@@ -1690,8 +1679,7 @@ class ApiV1Controller extends Controller
 
         UserFilterService::block($pid, $id);
         RelationshipService::refresh($pid, $id);
-        $resource = new Fractal\Resource\Item($profile, new RelationshipTransformer);
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = (new RelationshipTransformer)->transform($profile);
 
         return $this->json($res);
     }
@@ -1730,8 +1718,7 @@ class ApiV1Controller extends Controller
         }
         RelationshipService::refresh($pid, $id);
 
-        $resource = new Fractal\Resource\Item($profile, new RelationshipTransformer);
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = (new RelationshipTransformer)->transform($profile);
 
         return $this->json($res);
     }
@@ -2492,8 +2479,7 @@ class ApiV1Controller extends Controller
         UserStorageService::increaseStorageUsed($user->id, $fileSize);
 
         Cache::forget($limitKey);
-        $resource = new Fractal\Resource\Item($media, new MediaTransformer);
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = (new MediaTransformer)->transform($media);
         $res['preview_url'] = $media->url().'?v='.time();
         $res['url'] = $media->url().'?v='.time();
 
@@ -2557,11 +2543,7 @@ class ApiV1Controller extends Controller
             ], 429);
         }
 
-        $fractal = new Fractal\Manager;
-        $fractal->setSerializer(new ArraySerializer);
-        $resource = new Fractal\Resource\Item($media, new MediaTransformer);
-
-        return $this->json($fractal->createData($resource)->toArray());
+        return $this->json((new MediaTransformer)->transform($media));
     }
 
     /**
@@ -2582,8 +2564,7 @@ class ApiV1Controller extends Controller
             ->whereNull('status_id')
             ->findOrFail($id);
 
-        $resource = new Fractal\Resource\Item($media, new MediaTransformer);
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = (new MediaTransformer)->transform($media);
 
         $processing = (bool) config_cache('pixelfed.cloud_storage')
             && ! config('pixelfed.media_fast_process')
@@ -2745,8 +2726,7 @@ class ApiV1Controller extends Controller
         UserStorageService::increaseStorageUsed($user->id, $fileSize);
 
         Cache::forget($limitKey);
-        $resource = new Fractal\Resource\Item($media, new MediaTransformer);
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = (new MediaTransformer)->transform($media);
         $res['preview_url'] = $media->url().'?v='.time();
         $res['url'] = null;
 
@@ -2861,8 +2841,7 @@ class ApiV1Controller extends Controller
 
         RelationshipService::refresh($pid, $id);
 
-        $resource = new Fractal\Resource\Item($account, new RelationshipTransformer);
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = (new RelationshipTransformer)->transform($account);
 
         return $this->json($res);
     }
@@ -2901,8 +2880,7 @@ class ApiV1Controller extends Controller
 
         RelationshipService::refresh($pid, $id);
 
-        $resource = new Fractal\Resource\Item($profile, new RelationshipTransformer);
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = (new RelationshipTransformer)->transform($profile);
 
         return $this->json($res);
     }
@@ -4787,9 +4765,7 @@ class ApiV1Controller extends Controller
             return $this->json($res);
         }
 
-        $resource = new Fractal\Resource\Item($status, new StatusTransformer);
-
-        $res = $this->fractal->createData($resource)->toArray();
+        $res = (new StatusTransformer)->transform($status);
 
         Cache::forget('_api:statuses:recent_9:'.$status->profile_id);
         Cache::forget('profile:status_count:'.$status->profile_id);

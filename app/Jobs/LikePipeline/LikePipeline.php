@@ -7,7 +7,6 @@ use App\Models\Like;
 use App\Models\Status;
 use App\Models\User;
 use App\Services\Federation\GatedLikeService;
-use App\Services\FractalService;
 use App\Services\GatedConversationService;
 use App\Services\NotificationAppGatewayService;
 use App\Services\NotificationService;
@@ -142,7 +141,7 @@ class LikePipeline implements ShouldQueue
             return;
         }
 
-        $activity = FractalService::item($like, new LikeTransformer);
+        $activity = (new LikeTransformer)->transform($like);
         $url = $status->profile->sharedInbox ?? $status->profile->inbox_url;
 
         Helpers::sendSignedObject($actor, $url, $activity);

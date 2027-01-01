@@ -13,8 +13,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class AccountController extends Controller
 {
@@ -97,10 +95,7 @@ class AccountController extends Controller
             ->pluck('filterable_id');
 
         $accounts = Profile::find($mutes);
-        $fractal = new Fractal\Manager;
-        $fractal->setSerializer(new ArraySerializer);
-        $resource = new Fractal\Resource\Collection($accounts, new AccountTransformer);
-        $res = $fractal->createData($resource)->toArray();
+        $res = array_map((new AccountTransformer)->transform(...), $accounts->all());
         $url = $request->url();
         $page = $request->input('page', 1);
         $next = $page < 40 ? $page + 1 : 40;
@@ -130,10 +125,7 @@ class AccountController extends Controller
             ->pluck('filterable_id');
 
         $profiles = Profile::findOrFail($blocked);
-        $fractal = new Fractal\Manager;
-        $fractal->setSerializer(new ArraySerializer);
-        $resource = new Fractal\Resource\Collection($profiles, new AccountTransformer);
-        $res = $fractal->createData($resource)->toArray();
+        $res = array_map((new AccountTransformer)->transform(...), $profiles->all());
         $url = $request->url();
         $page = $request->input('page', 1);
         $next = $page < 40 ? $page + 1 : 40;

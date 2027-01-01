@@ -17,7 +17,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
-use League\Fractal;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -605,9 +604,8 @@ describe('outbound inReplyTo', function () {
             'in_reply_to_profile_id' => $alice->id,
         ]);
 
-        $fractal = new Fractal\Manager;
-        $note = $fractal->createData(new Fractal\Resource\Item($reply, new Note))->toArray()['data'];
-        $create = $fractal->createData(new Fractal\Resource\Item($reply, new CreateNote))->toArray()['data'];
+        $note = (new Note)->transform($reply);
+        $create = (new CreateNote)->transform($reply);
 
         expect($note['inReplyTo'])->toBe('https://other.example/users/alice/statuses/111');
         expect($create['object']['inReplyTo'])->toBe('https://other.example/users/alice/statuses/111');

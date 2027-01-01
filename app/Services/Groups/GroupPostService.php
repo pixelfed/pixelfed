@@ -4,7 +4,6 @@ namespace App\Services\Groups;
 
 use App\Models\Group;
 use App\Models\GroupPost;
-use App\Services\FractalService;
 use App\Transformer\Api\GroupPostTransformer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -27,7 +26,7 @@ class GroupPostService
                 return null;
             }
 
-            $res = FractalService::item($gp, new GroupPostTransformer);
+            $res = (new GroupPostTransformer)->transform($gp);
 
             $res['pf_type'] = $gp['type'];
             $res['url'] = $gp->url();

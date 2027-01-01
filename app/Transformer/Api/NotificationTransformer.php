@@ -26,9 +26,8 @@ use App\Services\StarterKitModerationService;
 use App\Services\StatusService;
 use App\Services\StoryShareService;
 use Illuminate\Support\Str;
-use League\Fractal;
 
-class NotificationTransformer extends Fractal\TransformerAbstract
+class NotificationTransformer
 {
     public function transform(Notification $notification): array
     {

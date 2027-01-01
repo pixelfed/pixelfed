@@ -6,7 +6,6 @@ use App\Models\Status;
 use App\Services\ActivityPubFanoutService;
 use App\Services\Federation\GatedFederationService;
 use App\Services\Federation\StatusFederationGate;
-use App\Services\FractalService;
 use App\Services\GatedConversationService;
 use App\Services\Media\AltTextService;
 use App\Services\Status\StatusAudienceService;
@@ -100,7 +99,7 @@ class StatusLocalUpdateActivityPubDeliverPipeline implements ShouldQueue
                 break;
         }
 
-        $activity = FractalService::item($status, $activitypubObject);
+        $activity = $activitypubObject->transform($status);
 
         ActivityPubFanoutService::dispatch($profile, $activity, $audience, $status->scope === 'private');
     }

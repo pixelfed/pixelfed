@@ -3,9 +3,8 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\FollowRequest;
-use League\Fractal;
 
-class AcceptFollow extends Fractal\TransformerAbstract
+class AcceptFollow
 {
     public function transform(FollowRequest $follow): array
     {

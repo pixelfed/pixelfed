@@ -7,8 +7,6 @@ use App\Models\StatusArchived;
 use App\Services\Account\AccountStatService;
 use App\Transformer\Api\StatusStatelessTransformer;
 use Illuminate\Support\Facades\Cache;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 class StatusArchiveService
 {
@@ -94,9 +92,7 @@ class StatusArchiveService
 
     public static function present(Status $status, int $viewerId, ?string $archivedAt = null): array
     {
-        $fractal = new Fractal\Manager;
-        $fractal->setSerializer(new ArraySerializer);
-        $res = $fractal->createData(new Fractal\Resource\Item($status, new StatusStatelessTransformer))->toArray();
+        $res = (new StatusStatelessTransformer)->transform($status);
         $res = CameraService::apply($res, true);
 
         $res['visibility'] = 'archived';

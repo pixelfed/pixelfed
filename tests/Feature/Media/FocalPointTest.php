@@ -18,7 +18,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
-use League\Fractal;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -192,7 +191,7 @@ it('sends the focal point as focalPoint', function (string $transformer) {
     $status = focusPost(['focus_x' => 0.9, 'focus_y' => 0.25]);
     MediaService::del($status->id);
 
-    $note = (new Fractal\Manager)->createData(new Fractal\Resource\Item($status, new $transformer))->toArray()['data'];
+    $note = (new $transformer)->transform($status);
     $object = $note['object'] ?? $note;
 
     expect($object['attachment'][0]['focalPoint'])->toBe([0.9, 0.25])
@@ -202,7 +201,7 @@ it('sends the focal point as focalPoint', function (string $transformer) {
 
 it('sends the middle when no focal point is set', function () {
     $status = focusPost();
-    $note = (new Fractal\Manager)->createData(new Fractal\Resource\Item($status, new Note))->toArray()['data'];
+    $note = (new Note)->transform($status);
 
     expect($note['attachment'][0]['focalPoint'])->toBe([0.0, 0.0]);
 });

@@ -6,10 +6,6 @@ use App\Models\Profile;
 use App\Models\Status;
 use App\Transformer\ActivityPub\ProfileTransformer;
 use App\Transformer\Api\StatusTransformer;
-use League\Fractal\Manager;
-use League\Fractal\Resource\Collection as FractalCollection;
-use League\Fractal\Resource\Item;
-use League\Fractal\Serializer\ArraySerializer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AccountExportService
@@ -35,7 +31,7 @@ class AccountExportService
 
     protected static function account(Profile $profile): StreamedResponse
     {
-        $data = self::fractal()->createData(new Item($profile, new ProfileTransformer))->toArray();
+        $data = (new ProfileTransformer)->transform($profile);
 
         return self::stream('pixelfed-account.json', function () use ($data) {
             echo json_encode($data, self::JSON_FLAGS);
@@ -62,14 +58,13 @@ class AccountExportService
     protected static function statuses(Profile $profile): StreamedResponse
     {
         return self::stream('pixelfed-statuses.json', function () use ($profile) {
-            $fractal = self::fractal();
+            $transformer = new StatusTransformer;
             $first = true;
             echo '[';
             Status::whereProfileId($profile->id)
-                ->chunkById(self::CHUNK_SIZE, function ($statuses) use ($fractal, &$first) {
-                    $rows = $fractal->createData(new FractalCollection($statuses, new StatusTransformer))->toArray();
-                    foreach ($rows['data'] ?? $rows as $row) {
-                        echo ($first ? "\n" : ",\n").json_encode($row, self::JSON_FLAGS);
+                ->chunkById(self::CHUNK_SIZE, function ($statuses) use ($transformer, &$first) {
+                    foreach ($statuses as $status) {
+                        echo ($first ? "\n" : ",\n").json_encode($transformer->transform($status), self::JSON_FLAGS);
                         $first = false;
                     }
                     flush();
@@ -96,13 +91,5 @@ class AccountExportService
             'Content-Type' => 'application/json',
             'Cache-Control' => 'no-store',
         ]);
-    }
-
-    protected static function fractal(): Manager
-    {
-        $fractal = new Manager;
-        $fractal->setSerializer(new ArraySerializer);
-
-        return $fractal;
     }
 }

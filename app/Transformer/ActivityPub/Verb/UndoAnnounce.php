@@ -3,9 +3,8 @@
 namespace App\Transformer\ActivityPub\Verb;
 
 use App\Models\Status;
-use League\Fractal;
 
-class UndoAnnounce extends Fractal\TransformerAbstract
+class UndoAnnounce
 {
     public function transform(Status $status): array
     {

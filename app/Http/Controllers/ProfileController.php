@@ -15,7 +15,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
-use League\Fractal;
 
 class ProfileController extends Controller
 {
@@ -85,11 +84,9 @@ class ProfileController extends Controller
         abort_if($user->domain, 404);
 
         return Cache::remember('pf:activitypub:user-object:by-id:'.$user->id, 1800, function () use ($user) {
-            $fractal = new Fractal\Manager;
-            $resource = new Fractal\Resource\Item($user, new ProfileTransformer);
-            $res = $fractal->createData($resource)->toArray();
+            $res = (new ProfileTransformer)->transform($user);
 
-            return response(json_encode($res['data'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
+            return response(json_encode($res, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
                 ->header('Content-Type', 'application/activity+json');
         });
     }

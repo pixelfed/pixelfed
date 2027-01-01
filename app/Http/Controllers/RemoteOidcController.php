@@ -20,8 +20,6 @@ use Purify;
 
 class RemoteOidcController extends Controller
 {
-    protected $fractal;
-
     public function start(UserOidcService $provider, Request $request): RedirectResponse
     {
         abort_unless((bool) config('remote-auth.oidc.enabled'), 404);

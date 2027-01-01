@@ -164,7 +164,7 @@ class DirectMessagePayloadService
             return [];
         }
 
-        return FractalService::collection($media, new MediaTransformer);
+        return array_map((new MediaTransformer)->transform(...), $media->all());
     }
 
     /**

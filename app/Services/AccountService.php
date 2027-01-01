@@ -12,8 +12,6 @@ use App\Transformer\Api\AccountTransformer;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 use NumberFormatter;
 
 class AccountService
@@ -25,15 +23,12 @@ class AccountService
     public static function get($id, $softFail = false)
     {
         $res = Cache::remember(self::CACHE_KEY.$id, 43200, function () use ($id) {
-            $fractal = new Fractal\Manager;
-            $fractal->setSerializer(new ArraySerializer);
             $profile = Profile::find($id);
             if (! $profile || in_array($profile->status, ['delete', 'deleted', 'suspended'], true)) {
                 return null;
             }
-            $resource = new Fractal\Resource\Item($profile, new AccountTransformer);
 
-            return $fractal->createData($resource)->toArray();
+            return (new AccountTransformer)->transform($profile);
         });
 
         if (! $res) {

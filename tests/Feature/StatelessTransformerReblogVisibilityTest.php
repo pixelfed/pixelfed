@@ -4,8 +4,6 @@ use App\Models\Status;
 use App\Models\User;
 use App\Transformer\Api\StatusStatelessTransformer;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use League\Fractal;
-use League\Fractal\Serializer\ArraySerializer;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -24,12 +22,7 @@ uses(LazilyRefreshDatabase::class);
 
 function transformStateless(Status $status): array
 {
-    $fractal = new Fractal\Manager;
-    $fractal->setSerializer(new ArraySerializer);
-
-    return $fractal->createData(
-        new Fractal\Resource\Item($status, new StatusStatelessTransformer)
-    )->toArray();
+    return (new StatusStatelessTransformer)->transform($status);
 }
 
 function boostOf(string $scope): array

@@ -21,7 +21,6 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
 use Laravel\Passport\Passport;
-use League\Fractal;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -158,9 +157,7 @@ function quoteSentOfType(string $type): array
 
 function quoteNoteObject(Status $status): array
 {
-    $fractal = new Fractal\Manager;
-
-    return $fractal->createData(new Fractal\Resource\Item($status, new Note))->toArray()['data'];
+    return (new Note)->transform($status);
 }
 
 describe('advertised policy', function () {
@@ -263,8 +260,7 @@ describe('advertised policy', function () {
         $user = quoteLocalUser();
         $status = quoteLocalStatus($user->profile);
 
-        $fractal = new Fractal\Manager;
-        $create = $fractal->createData(new Fractal\Resource\Item($status, new CreateNote))->toArray()['data'];
+        $create = (new CreateNote)->transform($status);
 
         expect($create['object']['interactionPolicy']['canQuote']['automaticApproval'])
             ->toBe(['https://www.w3.org/ns/activitystreams#Public'])

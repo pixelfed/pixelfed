@@ -47,6 +47,8 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        $this->withoutVite();
+
         Sleep::fake();
 
         config(['snowflake.datacenter_id' => 1, 'snowflake.worker_id' => 1]);

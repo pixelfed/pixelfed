@@ -2,9 +2,7 @@
 
 namespace App\Transformer\ActivityPub\Verb;
 
-use League\Fractal;
-
-class Follow extends Fractal\TransformerAbstract
+class Follow
 {
     public function transform($follower): array
     {

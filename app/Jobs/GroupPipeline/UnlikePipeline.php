@@ -5,7 +5,6 @@ namespace App\Jobs\GroupPipeline;
 use App\Models\Like;
 use App\Models\Notification;
 use App\Models\Status;
-use App\Services\FractalService;
 use App\Services\StatusService;
 use App\Transformer\ActivityPub\Verb\UndoLike as LikeTransformer;
 use App\Util\ActivityPub\Helpers;
@@ -96,7 +95,7 @@ class UnlikePipeline implements ShouldQueue
         $status = $this->like->status;
         $actor = $this->like->actor;
 
-        $activity = FractalService::item($like, new LikeTransformer);
+        $activity = (new LikeTransformer)->transform($like);
 
         $url = $status->profile->sharedInbox ?? $status->profile->inbox_url;
 
