@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { fetchLinkPreview } from '@/api/direct'
 import { keys } from '@/api/keys'
 import { attachKlipy, type KlipyItem } from '@/api/klipy'
@@ -9,6 +9,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import EmojiButton from '@/components/emoji/EmojiButton.vue'
 import KlipyPicker from '@/components/KlipyPicker.vue'
 import LinkCardRow from '@/components/linkcards/LinkCardRow.vue'
+import { useAutoGrow } from '@/composables/useAutoGrow'
 import { useDebounced } from '@/composables/useDebounced'
 import { useSendMessage } from '@/composables/useDirect'
 import { onePhotoChoice, useDropTarget } from '@/composables/useFileDrop'
@@ -50,16 +51,7 @@ let fitting: AbortController | null = null
 
 const MAX_HEIGHT = 176
 
-function resize() {
-  const el = messageInput.value
-  if (!el) {
-    return
-  }
-  el.style.height = 'auto'
-  el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`
-}
-
-watch(text, () => nextTick(resize))
+useAutoGrow(messageInput, text, MAX_HEIGHT)
 
 const send = useSendMessage(() => props.conversationId)
 const { config, limits } = useSiteConfig()
@@ -473,7 +465,7 @@ async function onFile(event: Event) {
           aria-label="Message"
           :aria-describedby="`message-keys-${conversationId}`"
           autocomplete="off"
-          class="block max-h-[176px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 text-[16px] leading-[22px] outline-none placeholder:text-mute"
+          class="block field-sizing-content max-h-[176px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 text-[16px] leading-[22px] outline-none placeholder:text-mute"
           data-message-input
           @focus="trayOpen = false"
         />
@@ -536,7 +528,7 @@ async function onFile(event: Event) {
         aria-label="Message"
         :aria-describedby="`message-keys-${conversationId}`"
         autocomplete="off"
-        class="block max-h-[176px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-[11px] text-[15px] leading-[22px] outline-none placeholder:text-mute"
+        class="block field-sizing-content max-h-[176px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-[11px] text-[15px] leading-[22px] outline-none placeholder:text-mute"
         data-message-input
       />
       <span :id="`message-keys-${conversationId}`" class="sr-only">Enter adds a new line. Use Send to send.</span>
