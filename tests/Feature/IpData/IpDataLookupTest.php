@@ -86,6 +86,9 @@ it('looks up country and asn details for ipv4 and ipv6', function () {
 
     expect(IpDataService::lookup('198.51.100.1'))->toBeNull();
     expect(IpDataService::signupNetwork('203.0.113.42'))->toBe(['asn' => 14061, 'country' => 'US']);
+    expect(IpDataService::signupNetwork('2001:db8:1::5'))->toBe(['asn' => 3320, 'country' => 'DE']);
+    expect(IpDataService::signupNetwork('198.51.100.1'))->toBeNull();
+    expect(IpDataService::signupNetwork('not-an-ip'))->toBeNull();
 });
 
 it('picks the most specific of nested networks', function () {
