@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupEdit;
@@ -11,7 +13,6 @@ use App\Models\User;
 use App\Services\Groups\GroupEditService;
 use App\Services\GroupService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
@@ -75,7 +76,7 @@ function editPhotoPost($test, Group $group, User $user, int $photos = 2): array
     $files = [];
     $alt = [];
     for ($i = 0; $i < $photos; $i++) {
-        $files[] = UploadedFile::fake()->image("roll-{$i}.jpg", 800, 600);
+        $files[] = fixtureUpload("roll-{$i}.jpg", 800, 600);
         $alt[] = "Frame {$i}";
     }
 
@@ -138,7 +139,7 @@ it('removes, reorders, describes and adds photos', function () {
     $res = $this->post("/api/v1.2/groups/{$group->id}/posts/{$created['id']}", [
         'content' => 'Two frames from the weekend #film',
         'media_order' => "{$second},n0",
-        'media' => [UploadedFile::fake()->image('new.jpg', 600, 800)],
+        'media' => [fixtureUpload('new.jpg', 600, 800)],
         'alt' => [$second => 'The second frame', 'n0' => 'A new frame'],
     ], ['Accept' => 'application/json'])->assertOk()->json();
 
@@ -198,7 +199,7 @@ it('lets the author edit a comment, its warning and its alt text', function () {
 
     $comment = $this->post("/api/v1.2/groups/{$group->id}/posts/{$post->id}/comments", [
         'content' => 'Nice grain',
-        'media' => UploadedFile::fake()->image('reply.jpg', 800, 600),
+        'media' => fixtureUpload('reply.jpg', 800, 600),
         'alt' => 'A scan',
     ], ['Accept' => 'application/json'])->assertCreated()->json();
 

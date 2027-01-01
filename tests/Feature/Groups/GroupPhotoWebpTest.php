@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\Group;
 use App\Models\GroupMedia;
 use App\Models\GroupMember;
@@ -7,7 +9,6 @@ use App\Models\GroupPost;
 use App\Models\User;
 use App\Services\GroupService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
@@ -69,7 +70,7 @@ function webpGroup(): array
 function webpStored(Group $group, GroupPost $post, string $name, int $width, int $height, array $attrs = []): GroupMedia
 {
     $path = "public/g1/test/{$post->id}/{$name}";
-    Storage::put($path, UploadedFile::fake()->image($name, $width, $height)->getContent());
+    Storage::put($path, fixtureUpload($name, $width, $height)->getContent());
 
     $media = new GroupMedia;
     $media->group_id = $group->id;
@@ -89,7 +90,7 @@ it('stores new group photos as webp no larger than 2048 pixels', function () {
 
     $res = $this->post("/api/v1.2/groups/{$group->id}/posts", [
         'content' => 'Fresh roll',
-        'media' => [UploadedFile::fake()->image('wide.jpg', 3000, 2000)],
+        'media' => [fixtureUpload('wide.jpg', 3000, 2000)],
     ], ['Accept' => 'application/json'])->assertCreated()->json();
 
     $media = GroupMedia::findOrFail($res['media_attachments'][0]['id']);
@@ -110,7 +111,7 @@ it('converts png uploads and keeps small photos at their size', function () {
 
     $res = $this->post("/api/v1.2/groups/{$group->id}/posts", [
         'content' => 'Screenshot of my scanner settings',
-        'media' => [UploadedFile::fake()->image('settings.png', 800, 600)],
+        'media' => [fixtureUpload('settings.png', 800, 600)],
     ], ['Accept' => 'application/json'])->assertCreated()->json();
 
     $media = GroupMedia::findOrFail($res['media_attachments'][0]['id']);
@@ -124,7 +125,7 @@ it('converts comment photos', function () {
     [, $group, $post] = webpGroup();
 
     $this->post("/api/v1.2/groups/{$group->id}/posts/{$post->id}/comments", [
-        'media' => UploadedFile::fake()->image('reply.jpg', 2400, 3200),
+        'media' => fixtureUpload('reply.jpg', 2400, 3200),
     ], ['Accept' => 'application/json'])->assertCreated();
 
     $media = GroupMedia::query()->where('is_comment', true)->firstOrFail();

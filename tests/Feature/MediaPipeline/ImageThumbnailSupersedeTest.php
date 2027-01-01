@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Jobs\MediaPipeline\ProcessImage;
 use App\Models\Media;
 use App\Models\User;
@@ -52,12 +54,8 @@ function seedPngMediaWithStaleThumb(): Media
     // will produce on regeneration (png source -> photo_thumb.png).
     $staleThumb = $leaf.'/photo_thumb.jpeg';
 
-    // A real, decodable 4x4 PNG so the GD driver can process it.
-    $im = imagecreatetruecolor(4, 4);
-    ob_start();
-    imagepng($im);
-    $pngBytes = ob_get_clean();
-    imagedestroy($im);
+    // A real, decodable 4x4 PNG so the image driver can process it.
+    $pngBytes = fixtureSolid(4, 4, [0, 0, 0])->writeToBuffer('.png');
 
     Storage::disk('s3')->put($mediaPath, $pngBytes);
     Storage::disk('s3')->put($staleThumb, 'OLD-THUMB-BYTES');
@@ -123,11 +121,7 @@ it('keeps the thumbnail when regeneration writes to the same path', function () 
     $leaf = 'public/m/_v2/'.$pid.'/cc/dd';
     $mediaPath = $leaf.'/photo.png';
 
-    $im = imagecreatetruecolor(4, 4);
-    ob_start();
-    imagepng($im);
-    $pngBytes = ob_get_clean();
-    imagedestroy($im);
+    $pngBytes = fixtureSolid(4, 4, [0, 0, 0])->writeToBuffer('.png');
     Storage::disk('s3')->put($mediaPath, $pngBytes);
 
     $media = Media::create([

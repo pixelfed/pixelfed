@@ -1,9 +1,10 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\User;
 use App\Models\UserRoles;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
 
@@ -48,7 +49,7 @@ it('rejects a can-post=false user on POST /api/v1/media with 403', function () {
     Passport::actingAs($user, ['write']);
 
     $this->postJson('/api/v1/media', [
-        'file' => UploadedFile::fake()->image('test.jpg', 100, 100),
+        'file' => fixtureUpload('test.jpg', 100, 100),
     ])->assertStatus(403);
 });
 
@@ -57,7 +58,7 @@ it('rejects a can-post=false user on POST /api/v2/media with 403', function () {
     Passport::actingAs($user, ['write']);
 
     $this->postJson('/api/v2/media', [
-        'file' => UploadedFile::fake()->image('test.jpg', 100, 100),
+        'file' => fixtureUpload('test.jpg', 100, 100),
     ])->assertStatus(403);
 });
 
@@ -66,7 +67,7 @@ it('allows a can-post=true user on POST /api/v2/media', function () {
     Passport::actingAs($user, ['write']);
 
     $this->postJson('/api/v2/media', [
-        'file' => UploadedFile::fake()->image('test.jpg', 100, 100),
+        'file' => fixtureUpload('test.jpg', 100, 100),
         'description' => 'test image',
     ])
         ->assertAccepted()

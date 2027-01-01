@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Jobs\ImageOptimizePipeline\ImageOptimize;
 use App\Jobs\ImageOptimizePipeline\ImageResize;
 use App\Jobs\ImageOptimizePipeline\ImageThumbnail;
@@ -36,12 +38,7 @@ beforeEach(function () {
 
 function processImageJpeg(int $width, int $height): string
 {
-    $im = imagecreatetruecolor($width, $height);
-    imagefilledrectangle($im, 0, 0, $width - 1, $height - 1, imagecolorallocate($im, 51, 102, 204));
-    ob_start();
-    imagejpeg($im, null, 90);
-
-    return ob_get_clean();
+    return fixtureSolid($width, $height, [51, 102, 204])->writeToBuffer('.jpg', ['Q' => 90]);
 }
 
 function processImageSeed(string $bytes, string $filename = 'photo.jpg', string $mime = 'image/jpeg', array $attributes = []): Media
@@ -187,6 +184,10 @@ it('marks unsupported mime types as processed and stores them as they are', func
 });
 
 it('runs the file optimizer for gd', function () {
+    if (! extension_loaded('gd')) {
+        test()->markTestSkipped('ext-gd is not loaded');
+    }
+
     Config::set('image.driver', 'gd');
     ImageDriverManager::flush();
     ImageOptimizer::spy();

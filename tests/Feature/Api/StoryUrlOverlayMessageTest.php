@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -27,11 +29,8 @@ beforeEach(function () {
 function storyImage(): UploadedFile
 {
     // Stories require a 1080x1920 jpeg/png at least 10KB.
-    $img = imagecreatetruecolor(1080, 1920);
-    imagefilledrectangle($img, 0, 0, 1079, 1919, imagecolorallocate($img, 100, 120, 200));
     $path = tempnam(sys_get_temp_dir(), 'story').'.jpg';
-    imagejpeg($img, $path, 100);
-    imagedestroy($img);
+    file_put_contents($path, fixtureSolid(1080, 1920, [100, 120, 200])->writeToBuffer('.jpg', ['Q' => 100]));
 
     return new UploadedFile($path, 'story.jpg', 'image/jpeg', null, true);
 }

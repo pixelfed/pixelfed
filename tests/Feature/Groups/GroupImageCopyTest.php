@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Jobs\GroupsPipeline\GroupImageBackfillPipeline;
 use App\Jobs\GroupsPipeline\GroupImageClearPipeline;
 use App\Jobs\GroupsPipeline\GroupImageCopyPipeline;
@@ -17,7 +19,6 @@ use App\Services\Groups\GroupMediaService;
 use App\Services\Groups\GroupRemoteMediaService;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -62,7 +63,7 @@ afterEach(function () {
 
 function imgBytes(int $width = 800, int $height = 600): string
 {
-    $file = UploadedFile::fake()->image('photo.jpg', $width, $height);
+    $file = fixtureUpload('photo.jpg', $width, $height);
 
     return file_get_contents($file->getRealPath());
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\YearReview\YearReviewService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -67,6 +68,11 @@ class YearReview extends Model
     public function profile(): BelongsTo
     {
         return $this->belongsTo(Profile::class);
+    }
+
+    public function getTimezoneAttribute(?string $value): string
+    {
+        return YearReviewService::timezone($value) ?? 'UTC';
     }
 
     public function stateName(): string

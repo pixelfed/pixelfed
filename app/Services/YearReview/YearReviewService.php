@@ -4,6 +4,7 @@ namespace App\Services\YearReview;
 
 use App\Jobs\YearReviewPipeline\BuildYearReview;
 use App\Models\YearReview;
+use DateTimeZone;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,28 @@ class YearReviewService
     public const int STUCK_MINUTES = 10;
 
     private const int OPEN_MONTH = 12;
+
+    private const array RENAMED_ZONES = [
+        'Africa/Asmera' => 'Africa/Asmara',
+        'America/Buenos_Aires' => 'America/Argentina/Buenos_Aires',
+        'America/Catamarca' => 'America/Argentina/Catamarca',
+        'America/Coral_Harbour' => 'America/Atikokan',
+        'America/Cordoba' => 'America/Argentina/Cordoba',
+        'America/Godthab' => 'America/Nuuk',
+        'America/Indianapolis' => 'America/Indiana/Indianapolis',
+        'America/Jujuy' => 'America/Argentina/Jujuy',
+        'America/Louisville' => 'America/Kentucky/Louisville',
+        'America/Mendoza' => 'America/Argentina/Mendoza',
+        'Asia/Calcutta' => 'Asia/Kolkata',
+        'Asia/Katmandu' => 'Asia/Kathmandu',
+        'Asia/Rangoon' => 'Asia/Yangon',
+        'Asia/Saigon' => 'Asia/Ho_Chi_Minh',
+        'Atlantic/Faeroe' => 'Atlantic/Faroe',
+        'Europe/Kiev' => 'Europe/Kyiv',
+        'Pacific/Enderbury' => 'Pacific/Kanton',
+        'Pacific/Ponape' => 'Pacific/Pohnpei',
+        'Pacific/Truk' => 'Pacific/Chuuk',
+    ];
 
     public static function enabled(): bool
     {
@@ -33,6 +56,19 @@ class YearReviewService
     public static function closesAt(int $year): Carbon
     {
         return Carbon::create($year + 1, 3, 2, 12, 0, 0, 'UTC');
+    }
+
+    public static function timezone(?string $name): ?string
+    {
+        $known = timezone_identifiers_list(DateTimeZone::ALL_WITH_BC);
+
+        foreach ([self::RENAMED_ZONES[$name ?? ''] ?? null, $name] as $zone) {
+            if ($zone !== null && in_array($zone, $known, true)) {
+                return $zone;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -74,6 +110,8 @@ class YearReviewService
 
     public static function start(int $profileId, int $year, ?string $timezone = null): YearReview
     {
+        $timezone = self::timezone($timezone);
+
         $review = YearReview::query()->createOrFirst(
             ['profile_id' => $profileId, 'year' => $year],
             ['timezone' => $timezone ?? 'UTC'],

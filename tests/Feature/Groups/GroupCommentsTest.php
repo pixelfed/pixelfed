@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\Group;
 use App\Models\GroupComment;
 use App\Models\GroupLike;
@@ -10,7 +12,6 @@ use App\Models\User;
 use App\Models\UserFilter;
 use App\Services\GroupService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
@@ -104,7 +105,7 @@ it('takes one photo with a comment', function () {
     Passport::actingAs($owner, ['read', 'write']);
 
     $res = $this->post("/api/v1.2/groups/{$group->id}/posts/{$post->id}/comments", [
-        'media' => UploadedFile::fake()->image('roll.jpg', 800, 600),
+        'media' => fixtureUpload('roll.jpg', 800, 600),
         'alt' => 'A contact sheet',
     ], ['Accept' => 'application/json'])->assertCreated();
 

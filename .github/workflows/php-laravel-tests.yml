@@ -51,7 +51,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           # ffi is required by jcupitt/vips (the vips driver's FFI binding).
-          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, intl, gd, exif, iconv, redis, ffi
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, intl, exif, iconv, redis, ffi
           coverage: none
           ini-values: memory_limit=512M, ffi.enable=true, opcache.enable_cli=1
 

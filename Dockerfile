@@ -208,6 +208,7 @@ RUN apt-get update && apt-get install -y \
     libvpx-dev \
     libwebp7 \
     libwebpmux3 \
+    libwebpdemux2 \
     libx264-dev \
     libx265-dev \
     libglib2.0-0t64 \
@@ -232,15 +233,10 @@ RUN echo "/usr/local/vips/lib" > /etc/ld.so.conf.d/vips.conf && ldconfig
 ENV PKG_CONFIG_PATH=/usr/local/vips/lib/pkgconfig \
     PATH=/usr/local/vips/bin:$PATH
 
-# imagick 3.8.1 does not build on PHP 8.6 (XtOffsetOf was removed, fixed upstream in Imagick/imagick#795).
-# Build from a pinned upstream commit until a release ships the fix.
-ARG IMAGICK_COMMIT=6e058f221ce6e51173608b99da6e47e45b621934
 RUN install-php-extensions \
     bcmath \
     curl \
     exif \
-    gd \
-    imagick/imagick@${IMAGICK_COMMIT} \
     intl \
     mbstring \
     xml \

@@ -14,6 +14,10 @@ return [
     | formats such as WebP and AVIF. It requires the php-vips extension and
     | libvips to be installed (both ship in the official Pixelfed image).
     |
+    | gd and imagick are optional and are not installed in the official
+    | Docker image. If the configured driver is unavailable, an error is
+    | logged and Pixelfed falls back to vips.
+    |
     | Included options:
     |   - vips    = \Intervention\Image\Drivers\Vips\Driver::class
     |   - gd      = \Intervention\Image\Drivers\Gd\Driver::class

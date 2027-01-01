@@ -8,6 +8,7 @@ use App\Services\Federation\SignedFetchPolicy;
 use App\Services\Internal\SoftwareUpdateService;
 use App\Services\PublicContentService;
 use App\Services\WebUiBuildService;
+use App\Util\Media\ImageDriverManager;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
@@ -334,7 +335,7 @@ class DiagnosticsService
                 return self::check('disk', 'Local disk', self::size((int) $used).' of '.self::size((int) $total).' used', $low ? 'warn' : 'ok', $low ? 'Less than 10% left. Uploads stop when the disk is full.' : null);
             }),
             self::safely('image', 'Image driver', function () {
-                $driver = (string) config('image.driver', 'gd');
+                $driver = (string) config('image.driver', 'vips');
 
                 [$ok, $version] = match ($driver) {
                     'imagick' => [extension_loaded('imagick'), extension_loaded('imagick') ? (string) (\Imagick::getVersion()['versionString'] ?? '') : ''],
@@ -344,6 +345,15 @@ class DiagnosticsService
 
                 $label = ['imagick' => 'ImageMagick', 'vips' => 'libvips', 'gd' => 'GD'][$driver] ?? $driver;
                 preg_match('/\d+(\.\d+)+/', $version, $match);
+
+                if (! $ok) {
+                    $fallback = collect(ImageDriverManager::candidateDrivers($driver))
+                        ->first(fn ($candidate) => $candidate !== $driver && ImageDriverManager::isAvailable($candidate));
+
+                    if ($fallback) {
+                        return self::check('image', 'Image driver', $label.' missing', 'warn', 'Uploads use '.$fallback.' instead. Set IMAGE_DRIVER='.$fallback.'.');
+                    }
+                }
 
                 return self::check('image', 'Image driver', $ok ? trim($label.' '.($match[0] ?? '')) : $label.' missing', $ok ? 'ok' : 'bad', $ok ? null : 'Photos can\'t be resized until '.$label.' is installed.');
             }),
