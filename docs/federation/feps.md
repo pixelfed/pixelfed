@@ -9,7 +9,7 @@ description: Extensions to ActivityPub that Pixelfed supports.
 | --- | --- | --- |
 | [FEP-044f](https://codeberg.org/fediverse/fep/src/branch/main/fep/044f/fep-044f.md) | [Quote posts](#quote-posts-fep-044f) | Quoting and being quoted |
 | [FEP-7aa9](https://codeberg.org/fediverse/fep/src/branch/main/fep/7aa9/fep-7aa9.md) | [Starter kits](#starter-kits-fep-7aa9) | Making, opening and being in them |
-| FEP-3a95 | [Protected comments](#protected-comments-fep-3a95) | Sending and receiving |
+| [FEP-3a95](https://codeberg.org/fediverse/fep/src/branch/main/fep/3a95/fep-3a95.md) | [Protected comments](#protected-comments-fep-3a95) | Sending and receiving |
 | [FEP-1b12](https://codeberg.org/fediverse/fep/src/branch/main/fep/1b12/fep-1b12.md) | [Groups](/federation#groups) | Hosting and joining |
 | [FEP-400e](https://codeberg.org/fediverse/fep/src/branch/main/fep/400e/fep-400e.md) | Group walls, as in Smithereen | Hosting and joining |
 | [FEP-3b86](https://codeberg.org/fediverse/fep/src/branch/main/fep/3b86/fep-3b86.md) | [Activity Intents](#activity-intents-fep-3b86) | Sending and receiving |
