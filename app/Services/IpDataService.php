@@ -169,6 +169,15 @@ class IpDataService
         return substr($bin, 0, $whole).chr($middle).str_repeat($fill ? "\xff" : "\0", 15 - $whole);
     }
 
+    protected static function isPublicIp(?string $ip): bool
+    {
+        return $ip !== null && filter_var(
+            trim($ip),
+            FILTER_VALIDATE_IP,
+            FILTER_FLAG_GLOBAL_RANGE
+        ) !== false;
+    }
+
     public static function lookup(?string $ip): ?array
     {
         $key = self::key($ip);
@@ -207,6 +216,7 @@ class IpDataService
             }
 
             $out[$ip] = null;
+
             $key = self::key($ip);
 
             if ($key !== null) {
@@ -331,6 +341,10 @@ class IpDataService
 
     public static function signupNetwork(?string $ip): ?array
     {
+        if (! self::isPublicIp($ip)) {
+            return null;
+        }
+
         $result = self::lookup($ip);
 
         if ($result === null) {
