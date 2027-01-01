@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import VideoStill from '@/components/VideoStill.vue'
 import { useFeedSettings } from '@/composables/useFeedSettings'
 import type { Collection } from '@/types/pixelfed'
 import {
   collectionCover,
+  collectionCoverVideo,
   collectionCoverStyle,
   collectionHidden,
   collectionVeil,
@@ -24,6 +26,7 @@ const props = withDefaults(
 
 const { settings } = useFeedSettings()
 const cover = computed(() => collectionCover(props.collection))
+const video = computed(() => collectionCoverVideo(props.collection.thumbnail))
 const blurred = computed(() => collectionHidden(props.collection, settings.value.blurSensitive))
 const veil = computed(() =>
   blurred.value ? collectionVeil(props.collection, props.variant === 'dock' ? 4 / 5 : 1) : null,
@@ -48,6 +51,7 @@ const badge = computed(() =>
         data-collection-veil
         class="absolute inset-0 size-full object-cover"
       />
+      <VideoStill v-else-if="video && !blurred" :src="video" />
       <img
         v-else-if="cover && !blurred"
         :src="cover"
@@ -67,7 +71,7 @@ const badge = computed(() =>
         <AppIcon name="eye-off-outline" :size="28" />
         <span class="sr-only">Sensitive content</span>
       </span>
-      <span v-if="cover && (!blurred || veil)" class="absolute top-3 right-3 text-white drop-shadow">
+      <span v-if="(cover || video) && (!blurred || veil)" class="absolute top-3 right-3 text-white drop-shadow">
         <AppIcon name="albums-outline" :size="20" />
       </span>
       <span

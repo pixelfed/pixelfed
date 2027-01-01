@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import VideoStill from '@/components/VideoStill.vue'
 import { cropSrc, cropStyle } from '@/lib/focus'
 import type { CollectionThumbnail } from '@/types/pixelfed'
 import { blurhashUrl } from '@/utils/blurhash'
+import { collectionCoverVideo } from '@/utils/collections'
 
 const props = withDefaults(
   defineProps<{
@@ -19,7 +21,8 @@ const props = withDefaults(
   },
 )
 
-const src = computed(() => (props.thumb ? cropSrc(props.thumb) || null : null))
+const video = computed(() => collectionCoverVideo(props.thumb))
+const src = computed(() => (props.thumb && !video.value ? cropSrc(props.thumb) || null : null))
 const position = computed(() => cropStyle(props.thumb))
 const veil = computed(() => (props.hidden ? blurhashUrl(props.thumb?.blurhash, props.aspect) : null))
 </script>
@@ -36,6 +39,7 @@ const veil = computed(() => (props.hidden ? blurhashUrl(props.thumb?.blurhash, p
         <span class="sr-only">Sensitive content</span>
       </span>
     </template>
+    <VideoStill v-else-if="video" :src="video" />
     <img
       v-else-if="src"
       :src="src"
