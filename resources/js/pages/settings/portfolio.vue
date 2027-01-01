@@ -10,6 +10,7 @@ import {
   type PortfolioSettingsResponse,
 } from '@/api/portfolio'
 import AppIcon from '@/components/AppIcon.vue'
+import CollectionCover from '@/components/CollectionCover.vue'
 import FormField from '@/components/FormField.vue'
 import IconButton from '@/components/IconButton.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -26,6 +27,7 @@ import SettingsSection from '@/components/Settings/SettingsSection.vue'
 import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
 import SwitchRow from '@/components/SwitchRow.vue'
 import { useSelfCollections } from '@/composables/useCollections'
+import { useFeedSettings } from '@/composables/useFeedSettings'
 import { useLayout } from '@/composables/useLayout'
 import { useSettingHighlight } from '@/composables/useSettingHighlight'
 import { getErrorMessage } from '@/lib/http'
@@ -48,7 +50,7 @@ import type {
   PortfolioSpacing,
   PortfolioTemplate,
 } from '@/portfolio/types'
-import { collectionCover } from '@/utils/collections'
+import { collectionHidden } from '@/utils/collections'
 import { copyText } from '@/utils/download'
 import { formatCount } from '@/utils/format'
 import { inputClass, primaryButton, secondaryButton, textareaClass, textButton } from '@/utils/form'
@@ -113,6 +115,7 @@ const query = useQuery({
   staleTime: 60_000,
 })
 const collections = useSelfCollections()
+const { settings: feedSettings } = useFeedSettings()
 
 const draft = ref<Draft | null>(null)
 const curating = ref(false)
@@ -310,7 +313,8 @@ const galleryRows = computed(() => {
     return {
       id,
       title: collection?.title || 'Untitled',
-      cover: collection ? collectionCover(collection) : null,
+      thumb: collection?.thumbnail ?? null,
+      hidden: collection ? collectionHidden(collection, feedSettings.value.blurSensitive) : false,
     }
   })
 })
@@ -530,8 +534,8 @@ const smallChip = 'flex size-9 items-center justify-center rounded-full hover:bg
                   :key="gallery.id"
                   class="flex min-h-14 items-center gap-3 border-t border-line"
                 >
-                  <span class="size-9 shrink-0 overflow-hidden rounded-lg bg-tile">
-                    <img v-if="gallery.cover" :src="gallery.cover" alt="" class="size-full object-cover" />
+                  <span class="relative block size-9 shrink-0 overflow-hidden rounded-lg bg-tile">
+                    <CollectionCover :thumb="gallery.thumb" :hidden="gallery.hidden" :icon-size="16" />
                   </span>
                   <span class="min-w-0 flex-1 truncate">{{ gallery.title }}</span>
                   <span class="flex shrink-0">
