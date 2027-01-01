@@ -19,14 +19,6 @@ beforeEach(function () {
     Cache::flush();
 });
 
-function ipdImportFile(string $contents, string $suffix = '.csv'): string
-{
-    $path = tempnam(sys_get_temp_dir(), 'ipd').$suffix;
-    file_put_contents($path, $contents);
-
-    return $path;
-}
-
 function ipdImportRun(string $path, bool $force = false): IpDataset
 {
     $dataset = IpDataImportService::stageLocal($path, $force, dispatch: false);
@@ -78,7 +70,7 @@ it('imports a zipped asn csv in several slices', function () {
     }
 
     $source = ipdImportFile($csv);
-    $zip = sys_get_temp_dir().'/ip-to-asn-'.uniqid().'.csv.zip';
+    $zip = storage_path('ip-to-asn.csv.zip');
     $archive = new ZipArchive;
     $archive->open($zip, ZipArchive::CREATE);
     $archive->addFile($source, 'ip-to-asn.csv');

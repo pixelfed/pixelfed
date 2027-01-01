@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
@@ -17,6 +19,21 @@ use Tests\TestCase;
 */
 
 pest()->extend(TestCase::class)->in('Feature');
+
+pest()->beforeEach(function () {
+    $root = sys_get_temp_dir().'/pf-ip-data-'.Str::random(20);
+    mkdir($root, 0700);
+    $this->app->useStoragePath($root);
+    $this->beforeApplicationDestroyed(static fn () => (new Filesystem)->deleteDirectory($root));
+})->in('Feature/IpData', 'Feature/RegistrationBlocks/LoginBlockTest.php');
+
+function ipdImportFile(string $contents): string
+{
+    $path = storage_path(Str::random(16).'.csv');
+    file_put_contents($path, $contents);
+
+    return $path;
+}
 
 function actingAsAdminApi(?User $user = null): User
 {

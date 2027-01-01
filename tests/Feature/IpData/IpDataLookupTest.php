@@ -14,17 +14,9 @@ beforeEach(function () {
     Cache::flush();
 });
 
-function ipdLookupCsv(string $contents): string
-{
-    $path = tempnam(sys_get_temp_dir(), 'ipd').'.csv';
-    file_put_contents($path, $contents);
-
-    return $path;
-}
-
 function ipdLookupImport(string $contents): IpDataset
 {
-    $dataset = IpDataImportService::stageLocal(ipdLookupCsv($contents), dispatch: false);
+    $dataset = IpDataImportService::stageLocal(ipdImportFile($contents), dispatch: false);
 
     while (! IpDataImportService::importSlice($dataset)) {
     }
@@ -86,6 +78,9 @@ it('looks up country and asn details for ipv4 and ipv6', function () {
 
     expect(IpDataService::lookup('198.51.100.1'))->toBeNull();
     expect(IpDataService::signupNetwork('203.0.113.42'))->toBe(['asn' => 14061, 'country' => 'US']);
+    expect(IpDataService::signupNetwork('2001:db8:1::5'))->toBe(['asn' => 3320, 'country' => 'DE']);
+    expect(IpDataService::signupNetwork('198.51.100.1'))->toBeNull();
+    expect(IpDataService::signupNetwork('not-an-ip'))->toBeNull();
 });
 
 it('picks the most specific of nested networks', function () {

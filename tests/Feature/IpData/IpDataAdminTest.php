@@ -5,45 +5,21 @@ use App\Models\IpDataset;
 use App\Models\User;
 use App\Services\IpDataImportService;
 use App\Services\RegistrationBlockService;
-use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
 
 uses(LazilyRefreshDatabase::class);
 
 beforeEach(function () {
     Queue::fake();
     Cache::flush();
-
-    $this->ipdStorage = sys_get_temp_dir().'/pf-ipd-admin-'.Str::random(16);
-    mkdir($this->ipdStorage, 0755, true);
-    $this->app->useStoragePath($this->ipdStorage);
-});
-
-afterEach(function () {
-    (new Filesystem)->deleteDirectory($this->ipdStorage);
 });
 
 function ipdAdmin(): User
 {
     return User::factory()->create(['is_admin' => true])->refresh();
-}
-
-function ipdAdminCsv(string $contents): string
-{
-    $dir = storage_path('ipd-sources');
-
-    if (! is_dir($dir)) {
-        mkdir($dir, 0755, true);
-    }
-
-    $path = $dir.'/'.Str::random(16).'.csv';
-    file_put_contents($path, $contents);
-
-    return $path;
 }
 
 function ipdAdminFinish(IpDataset $dataset): IpDataset
@@ -61,7 +37,7 @@ function ipdAdminFinish(IpDataset $dataset): IpDataset
 
 function ipdAdminImport(string $contents): IpDataset
 {
-    $dataset = ipdAdminFinish(IpDataImportService::stageLocal(ipdAdminCsv($contents), dispatch: false));
+    $dataset = ipdAdminFinish(IpDataImportService::stageLocal(ipdImportFile($contents), dispatch: false));
 
     expect($dataset->status)->toBe(
         IpDataset::STATUS_ACTIVE,
@@ -162,7 +138,7 @@ it('rejects uploads that are not csv or zip files', function () {
 
 it('lets admins cancel a running import', function () {
     $dataset = IpDataImportService::stageLocal(
-        ipdAdminCsv("network,continent_code,country_code,country_name\n203.0.113.0/24,NA,US,United States\n"),
+        ipdImportFile("network,continent_code,country_code,country_name\n203.0.113.0/24,NA,US,United States\n"),
         dispatch: false
     );
 
