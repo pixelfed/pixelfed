@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\Avatar;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -32,7 +34,7 @@ describe('POST /api/v1/avatar/update', function () {
         Passport::actingAs($user, ['write']);
 
         $this->postJson('/api/v1/avatar/update', [
-            'upload' => UploadedFile::fake()->image('avatar.jpg', 200, 200),
+            'upload' => fixtureUpload('avatar.jpg', 200, 200),
         ])
             ->assertStatus(500)
             ->assertJsonFragment(['code' => 500])
@@ -52,7 +54,7 @@ describe('POST /api/v1/avatar/update', function () {
         Passport::actingAs($user, ['write']);
 
         $this->postJson('/api/v1/avatar/update', [
-            'upload' => UploadedFile::fake()->image('avatar.jpg', 200, 200),
+            'upload' => fixtureUpload('avatar.jpg', 200, 200),
         ])
             ->assertOk()
             ->assertJsonFragment(['msg' => 'Avatar successfully updated']);

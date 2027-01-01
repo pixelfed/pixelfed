@@ -1,11 +1,17 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Services\Media\ImageProcessor;
 use App\Services\Media\ProcessedImage;
 use App\Util\Media\ImageDriverManager;
 
 function imageProcessorFor(string $driver, bool $resize = true, ?Closure $optimizer = null): ImageProcessor
 {
+    if ($driver !== 'vips' && ! extension_loaded($driver)) {
+        test()->markTestSkipped('ext-'.$driver.' is not loaded');
+    }
+
     try {
         $manager = ImageDriverManager::createImageManager([], $driver);
         $manager->createImage(1, 1);
@@ -24,13 +30,7 @@ function imageProcessorJpeg(int $width, int $height): string
         return $images[$width][$height];
     }
 
-    $im = imagecreatetruecolor($width, $height);
-    imagefilledrectangle($im, 0, 0, $width - 1, $height - 1, imagecolorallocate($im, 51, 102, 204));
-    imagefilledrectangle($im, 0, 0, intdiv($width, 4), intdiv($height, 4), imagecolorallocate($im, 220, 30, 30));
-    ob_start();
-    imagejpeg($im, null, 90);
-
-    return $images[$width][$height] = ob_get_clean();
+    return $images[$width][$height] = fixtureJpeg($width, $height);
 }
 
 function imageProcessorPng(int $width, int $height): string
@@ -41,15 +41,7 @@ function imageProcessorPng(int $width, int $height): string
         return $images[$width][$height];
     }
 
-    $im = imagecreatetruecolor($width, $height);
-    imagesavealpha($im, true);
-    imagealphablending($im, false);
-    imagefilledrectangle($im, 0, 0, $width - 1, $height - 1, imagecolorallocatealpha($im, 0, 0, 0, 127));
-    imagefilledellipse($im, intdiv($width, 2), intdiv($height, 2), intdiv($width, 2), intdiv($height, 2), imagecolorallocatealpha($im, 30, 200, 90, 0));
-    ob_start();
-    imagepng($im);
-
-    return $images[$width][$height] = ob_get_clean();
+    return $images[$width][$height] = fixturePng($width, $height);
 }
 
 function imageProcessorExifJpeg(string $jpeg): string
@@ -104,9 +96,7 @@ function imageProcessorExif(string $bytes): array
 
 function imageProcessorPixel(string $bytes, int $x, int $y): array
 {
-    $im = imagecreatefromstring($bytes);
-
-    return imagecolorsforindex($im, imagecolorat($im, $x, $y));
+    return fixturePixel($bytes, $x, $y);
 }
 
 dataset('image drivers', ['gd', 'vips']);
@@ -140,7 +130,7 @@ it('applies the exif orientation and strips location data from every output', fu
 
     foreach ([$result->main, $result->thumbnail] as $bytes) {
         $exif = imageProcessorExif($bytes);
-        $pixel = imageProcessorPixel($bytes, imagesx(imagecreatefromstring($bytes)) - 3, 3);
+        $pixel = imageProcessorPixel($bytes, getimagesizefromstring($bytes)[0] - 3, 3);
 
         expect($exif)->not->toHaveKey('GPSLatitude')
             ->and($exif)->not->toHaveKey('GPSLongitude')
@@ -154,8 +144,8 @@ it('keeps png uploads as png with their transparency', function (string $driver)
 
     expect($result->extension)->toBe('png')
         ->and($result->mime())->toBe('image/png')
-        ->and(imageProcessorPixel($result->main, 1, 1)['alpha'])->toBe(127)
-        ->and(imageProcessorPixel($result->thumbnail, 1, 1)['alpha'])->toBe(127);
+        ->and(imageProcessorPixel($result->main, 1, 1)['alpha'])->toBe(0)
+        ->and(imageProcessorPixel($result->thumbnail, 1, 1)['alpha'])->toBe(0);
 })->with('image drivers');
 
 it('converts other formats to jpg', function () {

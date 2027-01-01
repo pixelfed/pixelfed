@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Jobs\AvatarPipeline\AvatarOptimize;
 use App\Models\Avatar;
 use App\Models\User;
@@ -38,10 +40,7 @@ it('deletes the local avatar file after uploading it to the cloud', function () 
     $mediaPath = 'public/avatars/test/'.$user->profile_id.'/avatar_'.uniqid().'.jpg';
     $absolute = storage_path('app/'.$mediaPath);
     @mkdir(dirname($absolute), 0755, true);
-    $img = imagecreatetruecolor(300, 300);
-    imagefilledrectangle($img, 0, 0, 299, 299, imagecolorallocate($img, 120, 90, 200));
-    imagejpeg($img, $absolute);
-    imagedestroy($img);
+    file_put_contents($absolute, fixtureSolid(300, 300, [120, 90, 200])->writeToBuffer('.jpg'));
 
     expect(is_file($absolute))->toBeTrue();
 

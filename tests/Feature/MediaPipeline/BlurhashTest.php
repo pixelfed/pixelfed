@@ -127,7 +127,7 @@ it('returns the default hash for bytes that cannot be decoded', function () {
 });
 
 it('falls back to gd when the configured driver is unavailable', function () {
-    if (! function_exists('imagecreatefromstring')) {
+    if (! extension_loaded('gd')) {
         test()->markTestSkipped('ext-gd is not installed.');
     }
 

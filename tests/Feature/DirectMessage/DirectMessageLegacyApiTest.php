@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Models\DmConversation;
 use App\Models\DmConversationParticipant;
 use App\Models\DmMessage;
@@ -7,7 +9,6 @@ use App\Models\Media;
 use App\Models\Report;
 use App\Services\DirectMessageService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -108,7 +109,7 @@ describe('thread endpoints', function () {
 
         $this->post('/api/v1.1/direct/thread/media', [
             'to_id' => $bob->profile_id,
-            'file' => UploadedFile::fake()->image('cat.jpg', 100, 100),
+            'file' => fixtureUpload('cat.jpg', 100, 100),
             'message' => 'my cat',
         ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('type', 'photo');
 

@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Http\Controllers\StatusController;
 use App\Jobs\MediaPipeline\MediaStoragePipeline;
 use App\Jobs\MediaPipeline\ProcessImage;
@@ -17,9 +19,6 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Drivers\Gd\Driver as GdDriver;
-use Intervention\Image\Encoders\GifEncoder;
-use Intervention\Image\ImageManager;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -28,10 +27,6 @@ beforeEach(function () {
         ImageDriverManager::createImageManager()->createImage(1, 1);
     } catch (Throwable $e) {
         test()->markTestSkipped('Image driver "'.config('image.driver').'" is not available: '.$e->getMessage());
-    }
-
-    if (! function_exists('imagewebp')) {
-        test()->markTestSkipped('GD was built without WebP');
     }
 
     Config::set('filesystems.default', 's3');
@@ -51,35 +46,12 @@ function processGifFfmpeg(): void
 
 function processGifAnimated(int $width, int $height, bool $transparent = false): string
 {
-    $frame = function (int $r, int $g, int $b) use ($width, $height, $transparent): string {
-        $im = imagecreatetruecolor($width, $height);
-        imagesavealpha($im, true);
-        imagealphablending($im, false);
-        imagefilledrectangle($im, 0, 0, $width - 1, $height - 1, imagecolorallocatealpha($im, 0, 0, 0, 127));
-        imagefilledrectangle($im, $transparent ? intdiv($width, 2) : 0, 0, $width - 1, $height - 1, imagecolorallocate($im, $r, $g, $b));
-        ob_start();
-        imagepng($im);
-
-        return ob_get_clean();
-    };
-
-    return (new ImageManager(new GdDriver))
-        ->createImage($width, $height, function ($animation) use ($frame) {
-            $animation->add($frame(204, 51, 51), 0.2);
-            $animation->add($frame(51, 102, 204), 0.2);
-        })
-        ->encode(new GifEncoder)
-        ->toString();
+    return fixtureGifAnimated($width, $height, $transparent);
 }
 
 function processGifStill(int $width, int $height): string
 {
-    $im = imagecreatetruecolor($width, $height);
-    imagefilledrectangle($im, 0, 0, $width - 1, $height - 1, imagecolorallocate($im, 51, 153, 102));
-    ob_start();
-    imagegif($im);
-
-    return ob_get_clean();
+    return fixtureGifStill($width, $height);
 }
 
 function processGifSeed(string $bytes, string $filename = 'clip.gif', array $attributes = [], string $disk = 's3'): Media
@@ -104,8 +76,7 @@ function processGifSeed(string $bytes, string $filename = 'clip.gif', array $att
 
 function processGifPixel(string $bytes, int $x, int $y): array
 {
-    $im = imagecreatefromstring($bytes);
-    $color = imagecolorsforindex($im, imagecolorat($im, $x, $y));
+    $color = fixturePixel($bytes, $x, $y);
 
     return [$color['red'], $color['green'], $color['blue']];
 }

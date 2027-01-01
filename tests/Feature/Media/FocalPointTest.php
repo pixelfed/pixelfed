@@ -1,5 +1,7 @@
 <?php
 
+require_once dirname(__DIR__, 2).'/Support/ImageFixtures.php';
+
 use App\Jobs\MediaPipeline\ProcessImage;
 use App\Models\Media;
 use App\Models\Profile;
@@ -12,7 +14,6 @@ use App\Transformer\ActivityPub\Verb\CreateNote;
 use App\Transformer\ActivityPub\Verb\Note;
 use App\Util\ActivityPub\Helpers;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -104,7 +105,7 @@ it('saves a focal point sent with an upload', function (string $endpoint) {
     focusUser();
 
     $id = $this->post($endpoint, [
-        'file' => UploadedFile::fake()->image('photo.jpg', 12, 8),
+        'file' => fixtureUpload('photo.jpg', 12, 8),
         'focus' => '0.6,-0.4',
     ], ['Accept' => 'application/json'])
         ->assertSuccessful()
@@ -121,7 +122,7 @@ it('rejects a malformed focal point on upload', function () {
     focusUser();
 
     $this->post('/api/v1/media', [
-        'file' => UploadedFile::fake()->image('photo.jpg', 12, 8),
+        'file' => fixtureUpload('photo.jpg', 12, 8),
         'focus' => 'center',
     ], ['Accept' => 'application/json'])->assertStatus(422);
 });
